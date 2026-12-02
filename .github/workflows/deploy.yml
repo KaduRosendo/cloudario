@@ -1,0 +1,55 @@
+name: Deploy na VM
+
+on:
+  push:
+    branches: [main]
+    paths: ["site/**", "deploy/nginx-cloudario.conf"]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verificar se os segredos da VM estão configurados
+        id: check
+        env:
+          VM_HOST: ${{ secrets.VM_HOST }}
+        run: |
+          if [ -z "$VM_HOST" ]; then
+            echo "Segredos VM_HOST/VM_USER/VM_SSH_KEY não configurados: deploy ignorado."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Enviar o site para a VM
+        if: steps.check.outputs.ok == 'true'
+        env:
+          VM_HOST: ${{ secrets.VM_HOST }}
+          VM_USER: ${{ secrets.VM_USER }}
+          VM_SSH_KEY: ${{ secrets.VM_SSH_KEY }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$VM_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -H "$VM_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          scp -i ~/.ssh/deploy_key site/index.html "$VM_USER@$VM_HOST:/tmp/cloudario-index.html"
+          ssh -i ~/.ssh/deploy_key "$VM_USER@$VM_HOST" \
+            'sudo install -m 644 /tmp/cloudario-index.html /var/www/cloudario/index.html && rm /tmp/cloudario-index.html'
+
+      - name: Conferir se o site respondeu
+        if: steps.check.outputs.ok == 'true'
+        env:
+          SITE_URL: ${{ vars.SITE_URL }}
+        run: |
+          if [ -n "$SITE_URL" ]; then
+            curl -fsS --retry 3 "$SITE_URL/health" && echo "Site no ar: $SITE_URL"
+          else
+            echo "Defina a variável SITE_URL (ex.: https://cloudario.com.br) para checar o site após o deploy."
+          fi

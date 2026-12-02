@@ -1,0 +1,1250 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cloudário: jogos diários de cloud</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: um hub de jogos diários, leve e brincalhão, mas com conteúdo técnico sério
+   IDEA: um céu diário; cada jogo é uma nuvem/painel que você "limpa" ao longo do dia
+   PICTURE: os próprios jogos (grade da cruzadinha, grade 3x3) são o desenho principal
+   COLOUR and TYPE: azul-céu intenso, branco, sol amarelo como acento; Fredoka + Nunito
+   LAYOUT: faixa de céu com data e navegação, cartões de jogos, telas de jogo em coluna única */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#07112e);--sky:light-dark(#1f5cff,#10267a);--sky2:light-dark(#3d73ff,#7fa2ff);
+--card:light-dark(#ffffff,#0e1c4a);--ink:light-dark(#0b1433,#eef2ff);--mut:light-dark(#4d5a82,#a6b3dc);
+--line:light-dark(#cfd9f5,#26408f);--soft:light-dark(#eef3ff,#132660);--sun:#ffcf33;
+--ok:#14a866;--bad:#ef4b50;--hl:light-dark(#d6e3ff,#1f3a9c);--act:light-dark(#ffe27a,#8a6d00)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Fredoka,Nunito,sans-serif;font-weight:600;line-height:1.05;text-wrap:balance;margin:0}
+button{font:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.wrap{max-width:1040px;margin:0 auto;padding:0 max(4vw,16px)}
+header{background:var(--sky);color:#fff;position:relative;overflow:hidden}
+header .wrap{position:relative;z-index:1;padding-block:22px 30px;display:flex;flex-wrap:wrap;gap:14px 24px;align-items:center;justify-content:space-between}
+.brand{display:flex;align-items:center;gap:12px;color:#fff;text-decoration:none}
+.brand h1{font-size:clamp(30px,5vw,44px)}
+.brand small{display:block;font-size:14px;opacity:.85;font-weight:600}
+.daynav{display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.14);border-radius:999px;padding:4px}
+.daynav button{width:44px;height:44px;border:0;border-radius:50%;background:transparent;color:#fff;font-size:22px}
+.daynav button:disabled{opacity:.3;cursor:default}
+.daynav span{font-weight:700;padding:0 6px;white-space:nowrap}
+.clouds{position:absolute;inset:0;pointer-events:none}
+main{padding-block:28px 56px}
+.view{display:none}.view.on{display:block}
+.view:not(#v-home){max-width:900px;margin-inline:auto}
+.lv,.qbox,.gg,.cnw,.arch{margin-inline:auto}
+.view:not(#v-home) .lead{max-width:none}
+.lead{font-size:17px;color:var(--mut);max-width:60ch;margin:0 0 22px}
+.streak{display:inline-flex;align-items:center;gap:6px;border:0;border-radius:999px;background:rgba(255,255,255,.16);color:#fff;font-weight:800;padding:0 14px 0 10px;min-height:44px;font-size:16px}
+.streak svg,.stk svg.fl{width:22px;height:22px;flex:none}
+.streak.off svg path{fill:rgba(255,255,255,.45)}
+.stk{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 22px;align-items:center;border:2px solid var(--line);border-radius:20px;padding:18px 20px;margin-bottom:18px;background:var(--card)}
+.stk .big{display:flex;align-items:center;gap:10px;font:600 40px/1 Fredoka,sans-serif}
+.stk .big svg{width:40px;height:40px}
+.stk .big small{display:block;font:700 14px Nunito,sans-serif;color:var(--mut)}
+.stk .msg{font-weight:700;margin:0}
+.stk .msg span{color:var(--mut);font-weight:600}
+.week{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.week div{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:12px;font-weight:700;color:var(--mut)}
+.week i{width:30px;height:30px;border-radius:50%;background:var(--soft);display:grid;place-items:center;font-style:normal;color:#fff;font-size:15px}
+.week i.on{background:#ff7a1a}.week i.today{outline:3px solid var(--sun);outline-offset:1px}
+.miles{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.miles span{font-size:12px;font-weight:800;border-radius:999px;padding:3px 9px;background:var(--soft);color:var(--mut)}
+.miles span.got{background:#ff7a1a;color:#fff}
+@media(max-width:600px){.stk{grid-template-columns:minmax(0,1fr)}.streak{padding:0 10px 0 8px}.daynav span{font-size:14px;padding:0 2px}.daynav button{width:38px}.bc{font-size:10.5px;padding:4px;border-radius:10px}.bb{gap:5px}}
+.games{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px}
+.game{display:flex;flex-direction:column;gap:10px;text-align:left;border:2px solid var(--line);background:var(--card);color:var(--ink);border-radius:20px;padding:20px;text-decoration:none;transition:transform .15s,border-color .15s}
+a.game:hover{transform:translateY(-3px);border-color:var(--sky2)}
+.game h3{font-size:24px}
+.game p{margin:0;color:var(--mut)}
+.game .st{margin-top:auto;display:flex;justify-content:space-between;align-items:center;gap:10px;font-weight:800}
+.game .cats{font-size:14px;font-weight:700;color:var(--ink)}
+.pill{display:inline-block;border-radius:999px;padding:4px 12px;font-size:14px;font-weight:800;background:var(--soft);color:var(--ink);white-space:nowrap}
+.pill.ok{background:var(--ok);color:#fff}.pill.go{background:var(--sky);color:#fff}
+.soon{opacity:.75;border-style:dashed}
+.mini{width:64px;height:64px;flex:none}
+.share[hidden]{display:none}
+.share{margin-top:28px;border-radius:20px;background:var(--soft);padding:20px;display:grid;gap:12px}
+.share pre{margin:0;font:15px/1.5 Nunito,sans-serif;white-space:pre-wrap;background:var(--card);border-radius:12px;padding:14px;border:1px solid var(--line)}
+.btn{min-height:44px;border:0;border-radius:12px;padding:0 18px;font-weight:800;background:var(--sky);color:#fff}
+.btn.ghost{background:transparent;color:var(--ink);border:2px solid var(--line)}
+.btn:disabled{opacity:.45;cursor:default}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.top{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;margin-bottom:18px}
+.top h2{font-size:clamp(28px,4vw,38px)}
+.back{color:var(--sky2);font-weight:800;text-decoration:none;display:inline-flex;min-height:44px;align-items:center}
+.timer{font:600 22px Fredoka,sans-serif;font-variant-numeric:tabular-nums}
+/* cruzadinha */
+.cw{display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr);gap:28px;align-items:start}
+.board{display:grid;gap:3px;background:transparent;width:max-content;max-width:100%}
+.cell{width:var(--cs);height:var(--cs);position:relative;border-radius:6px}
+.cell.w{background:var(--card);border:2px solid var(--line)}
+.cell.w.hl{background:var(--hl);border-color:var(--sky2)}
+.cell.w.act{background:var(--act);border-color:var(--sun)}
+.cell.w.bad{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 18%,var(--card))}
+.cell.w.okc{background:color-mix(in srgb,var(--ok) 16%,var(--card));border-color:var(--ok)}
+.cell.w.okc input{color:var(--ok)}
+.cell.w.okc.act{background:color-mix(in srgb,var(--ok) 30%,var(--card))}
+.cell .n{position:absolute;top:1px;left:3px;font-size:10px;font-weight:800;color:var(--mut);pointer-events:none;line-height:1}
+.cell input{width:100%;height:100%;border:0;background:transparent;text-align:center;font:600 calc(var(--cs)*.5) Fredoka,sans-serif;color:var(--ink);text-transform:uppercase;caret-color:transparent;padding:0;border-radius:6px;font-size:max(16px,calc(var(--cs)*.5))}
+.cell input:focus{outline:none}
+.clue-bar{background:var(--sky);color:#fff;border-radius:14px;padding:12px 16px;font-weight:700;margin-bottom:14px;min-height:52px;display:flex;gap:10px;align-items:center}
+.clue-bar b{font-family:Fredoka,sans-serif;font-size:18px;white-space:nowrap;flex:none}
+.clues h3{font-size:20px;margin:0 0 8px}
+.clues ol{list-style:none;margin:0 0 18px;padding:0;display:grid;gap:2px}
+.clues li button{width:100%;text-align:left;border:0;background:transparent;color:var(--ink);padding:8px 10px;border-radius:10px;display:flex;gap:10px;min-height:44px;align-items:center}
+.clues li button b{min-width:1.6em}
+.clues li button.on{background:var(--hl)}
+.clues li button.solved{color:var(--ok)}
+.clues li button.solved b::after{content:' ✓'}
+.learn{margin-top:22px;border-top:2px solid var(--line);padding-top:18px}
+.learn h3{font-size:22px;margin-bottom:10px}
+.learn dl{margin:0;display:grid;gap:4px 28px;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr))}
+.learn dt{font-weight:800}.learn dd{margin:0 0 6px;color:var(--mut)}
+/* grid */
+.gg{display:grid;grid-template-columns:minmax(70px,.8fr) repeat(3,minmax(0,1fr));gap:8px;max-width:640px}
+.gh{display:flex;align-items:flex-end;justify-content:center;text-align:center;font-weight:800;font-size:15px;line-height:1.2;padding:8px 4px;min-height:64px}
+.gh.r{align-items:center;justify-content:flex-start;font-family:Fredoka,sans-serif;font-size:18px}
+.prov{display:inline-flex;align-items:center;gap:8px}
+.dot{width:12px;height:12px;border-radius:50%;flex:none}
+.gc{aspect-ratio:1;border:2px solid var(--line);background:var(--card);border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:6px;font-weight:800;font-size:15px;line-height:1.15;color:var(--ink);overflow:hidden}
+.gc:hover:not(:disabled){border-color:var(--sky2)}
+.gc.ok{background:var(--ok);border-color:var(--ok);color:#fff}
+.gc.miss{background:var(--soft);color:var(--mut);font-weight:600;font-size:12px;cursor:default}
+.gc small{display:block;font-size:11px;font-weight:700;opacity:.9;margin-top:4px}
+.gc:disabled{cursor:default}
+.gc.shake{animation:sh .35s}
+@keyframes sh{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+.ginfo{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center;margin:18px 0;font-weight:700}
+.lives{display:flex;gap:3px;flex-wrap:wrap}.lives svg{width:22px;height:22px;display:block}.lives .on path{fill:#ff4d6d;stroke:#ff4d6d}.lives .off path{fill:none;stroke:var(--mut);stroke-width:2;opacity:.6}
+.ov{position:fixed;inset:0;background:rgba(5,12,40,.55);display:none;align-items:flex-start;justify-content:center;padding:10vh 16px 16px;z-index:9}
+.ov.on{display:flex}
+.pick{background:var(--card);border-radius:20px;width:min(520px,100%);padding:18px;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+.pick h3{font-size:20px;margin-bottom:4px}
+.pick p{margin:0 0 12px;color:var(--mut)}
+.pick input{width:100%;font:16px Nunito,sans-serif;padding:12px 14px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink)}
+.opts{list-style:none;margin:10px 0 0;padding:0;max-height:46vh;overflow:auto}
+.opts button{width:100%;display:flex;justify-content:space-between;gap:10px;align-items:center;border:0;background:transparent;color:var(--ink);padding:10px 12px;border-radius:10px;min-height:44px;text-align:left;font-weight:700}
+.opts button:hover,.opts button.sel{background:var(--hl)}
+.opts button:disabled{opacity:.4}
+.opts .tag{font-size:13px;color:var(--mut);font-weight:600;white-space:nowrap}
+.toast{pointer-events:none;position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(200%);visibility:hidden;background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-weight:700;transition:transform .25s;z-index:10;max-width:calc(100vw - 32px)}
+.toast.on{transform:translateX(-50%) translateY(0);visibility:visible}
+.foot{border-top:1px solid var(--line);padding:18px max(4vw,16px) 26px;text-align:center}
+.reset{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;font-size:13px}
+.linkbtn{border:0;background:none;padding:6px 4px;color:var(--mut);font-size:13px;text-decoration:underline;text-underline-offset:3px}
+.linkbtn:hover{color:var(--ink)}
+.reset .btn{min-height:36px;font-size:14px;padding:0 14px}
+.reset p{margin:0;font-weight:700}
+.btn.danger{background:var(--bad)}
+.note{font-size:14px;color:var(--mut);margin-top:26px}
+
+/* arquitetura */
+.arch{position:relative;width:100%;max-width:860px;height:calc(var(--rows)*clamp(100px,17vw,132px));background:var(--soft);border-radius:20px;margin:6px 0 14px}
+.arch svg{position:absolute;inset:0;width:100%;height:100%}
+.arch line{stroke:var(--sky2);stroke-width:2.5;stroke-dasharray:6 6;animation:flow 1.1s linear infinite}
+@keyframes flow{to{stroke-dashoffset:-12}}
+.nd{position:absolute;transform:translate(-50%,-50%);width:calc(100% / var(--cols) - 10px);max-width:136px;min-height:60px;border-radius:14px;border:2px dashed var(--sky2);background:var(--card);color:var(--ink);font-weight:800;font-size:13px;line-height:1.15;padding:6px 4px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.nd small{font-weight:600;font-size:11px;color:var(--mut);margin-top:3px}
+.nd .q{font:600 22px Fredoka,sans-serif;color:var(--sky2);line-height:1}
+.nd.fix{border:2px solid var(--ink);background:var(--ink);color:var(--bg);cursor:default}.nd.fix small{color:inherit;opacity:.75}
+.nd.sel{border-style:solid;border-color:var(--sun);box-shadow:0 0 0 4px color-mix(in srgb,var(--sun) 45%,transparent)}
+.nd.ok{border:2px solid var(--ok);background:var(--ok);color:#fff;cursor:default}.nd.ok small{color:#fff;opacity:.85}
+.nd.rev{border:2px solid var(--bad);color:var(--bad);cursor:default}
+.nd.shake{animation:sh2 .35s}
+@keyframes sh2{25%{transform:translate(calc(-50% - 6px),-50%)}75%{transform:translate(calc(-50% + 6px),-50%)}}
+.arbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;background:var(--soft);border-radius:14px;padding:10px 14px;margin-bottom:12px;min-height:56px;font-weight:700}
+.arbar .hint{color:var(--sky2)}
+.tray{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:44px;border-radius:999px;border:2px solid var(--line);background:var(--card);color:var(--ink);padding:0 16px;font-weight:800}
+.chip:hover:not(:disabled){border-color:var(--sky2)}
+.chip.sel{border-color:var(--sun);background:var(--act)}
+.chip.tried{opacity:.4;text-decoration:line-through}
+.chip{touch-action:none;user-select:none;-webkit-user-select:none}
+.chip.dragging{opacity:.35}
+.chip.ghost{position:fixed;z-index:30;pointer-events:none;transform:translate(-50%,-60%) rotate(-3deg);border-color:var(--sun);background:var(--act);box-shadow:0 12px 30px rgba(0,0,0,.3)}
+.nd.drop{border-style:solid;border-color:var(--sun);background:var(--act);transform:translate(-50%,-50%) scale(1.06)}
+.chip.used{opacity:.5;text-decoration:line-through 2px;background:var(--soft);border-style:dashed;cursor:default}
+.endbox{margin-top:22px;border-top:2px solid var(--line);padding-top:18px}
+.endbox h3{font-size:22px;margin-bottom:8px}
+table{border-collapse:collapse;width:100%;max-width:860px;margin-top:10px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);font-size:15px;vertical-align:top}
+th{font-size:14px;color:var(--mut)}
+td:first-child{font-weight:800}
+/* quiz */
+.lv{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;max-width:720px;margin-bottom:22px}
+.lv button{border:2px solid var(--line);background:var(--card);color:var(--ink);border-radius:16px;padding:14px 10px;min-height:84px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+.lv button b{font:600 20px Fredoka,sans-serif}
+.lv button span{font-size:13px;color:var(--mut);font-weight:700}
+.lv button.on{border-color:var(--sky);background:var(--sky);color:#fff}.lv button.on span{color:#fff;opacity:.85}
+.qbox{max-width:720px}
+.qprog{display:flex;gap:4px;margin-bottom:14px}.qprog i{flex:1;height:8px;border-radius:4px;background:var(--line)}
+.qprog i.ok{background:var(--ok)}.qprog i.no{background:var(--bad)}.qprog i.cur{background:var(--sun)}
+.qn{font-weight:800;color:var(--mut);margin:0 0 6px}
+.qdom{display:inline-block;margin:0 0 10px;font-size:13px;font-weight:800;border-radius:999px;padding:3px 10px;background:var(--soft);color:var(--sky2)}
+.qq{font:600 clamp(20px,3vw,25px)/1.25 Fredoka,sans-serif;margin:0 0 16px;text-wrap:pretty}
+.qo{display:grid;gap:8px}
+.qo button{text-align:left;border:2px solid var(--line);background:var(--card);color:var(--ink);border-radius:14px;padding:12px 14px;min-height:52px;font-weight:700;display:flex;gap:12px;align-items:flex-start}
+.qo button b{flex:none;width:26px;height:26px;border-radius:50%;background:var(--soft);display:grid;place-items:center;font-size:13px}
+.qo button:hover:not(:disabled){border-color:var(--sky2)}
+.qo button:disabled{cursor:default}
+.qo button.right{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 14%,var(--card))}.qo button.right b{background:var(--ok);color:#fff}
+.qo button.wrong{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 12%,var(--card))}.qo button.wrong b{background:var(--bad);color:#fff}
+.qexp{margin-top:14px;border-radius:14px;background:var(--soft);padding:14px 16px}
+.qexp strong{display:block;font-family:Fredoka,sans-serif;font-size:18px;margin-bottom:4px}
+.qsum{list-style:none;padding:0;margin:14px 0 0;display:grid;gap:8px}
+.qsum li{display:flex;gap:10px;align-items:flex-start;border-bottom:1px solid var(--line);padding-bottom:8px}
+.qsum li span:first-child{flex:none;font-weight:800;width:1.4em}
+.qbig{font:600 44px Fredoka,sans-serif;line-height:1}
+/* bingo */
+.bgtop{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:center;max-width:640px;margin:0 auto 14px}
+.bgcard{border-radius:18px;background:var(--sky);color:#fff;padding:16px 18px;min-height:86px;display:flex;flex-direction:column;justify-content:center}
+.bgcard small{font-size:13px;font-weight:700;opacity:.85}
+.bgcard b{font:600 clamp(22px,4vw,30px)/1.1 Fredoka,sans-serif}
+.bgcard.end{background:var(--soft);color:var(--ink)}
+.bgside{display:grid;gap:8px;justify-items:end;font-weight:800;text-align:right}
+.bgdeck{font:600 28px Fredoka,sans-serif;line-height:1}
+.bgdeck small{display:block;font:700 12px Nunito,sans-serif;color:var(--mut)}
+.bb{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;max-width:640px;margin:0 auto}
+.bc{aspect-ratio:1;border:2px solid var(--line);background:var(--card);color:var(--ink);border-radius:14px;padding:6px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-align:center;font-weight:800;font-size:clamp(11px,2.4vw,14px);line-height:1.15;overflow:hidden;hyphens:auto;-webkit-hyphens:auto;overflow-wrap:anywhere}
+.bc:hover:not(:disabled){border-color:var(--sky2);background:var(--soft)}
+.bc .pv{display:inline-flex;align-items:center;gap:5px;font-family:Fredoka,sans-serif;font-size:clamp(13px,2.8vw,17px)}
+.bc.ok{background:var(--ok);border-color:var(--ok);color:#fff;cursor:default}
+.bc.ok small{font-weight:600;font-size:clamp(10px,2.1vw,12px);opacity:.9}
+.bc.line{box-shadow:inset 0 0 0 3px var(--sun)}
+.bc.empty{background:var(--soft);color:var(--mut);cursor:default}
+.bc.shake{animation:sh .35s}
+.bgact{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;align-items:center;margin:16px auto 0;max-width:640px}
+.bglog{list-style:none;padding:0;margin:10px 0 0;display:grid;gap:6px}
+.bglog li{display:flex;gap:10px;border-bottom:1px solid var(--line);padding-bottom:6px}
+.bglog li span:first-child{flex:none;width:1.4em;font-weight:800}
+/* cloudle */
+.wb{display:grid;gap:6px;justify-content:center;margin:10px 0}
+.wr{display:grid;grid-template-columns:repeat(5,clamp(50px,14vw,62px));gap:6px}
+.tl{aspect-ratio:1;border:2px solid var(--line);display:flex;align-items:center;justify-content:center;font:600 clamp(24px,6vw,30px) Fredoka,sans-serif;border-radius:10px;background:var(--card)}
+.tl.f{border-color:var(--mut)}
+.tl.g{background:var(--ok);border-color:var(--ok);color:#fff}
+.tl.y{background:#d9a400;border-color:#d9a400;color:#fff}
+.tl.x{background:#7b86a8;border-color:#7b86a8;color:#fff}
+.kb{display:grid;gap:6px;margin:16px auto 0;max-width:540px}
+.kr{display:flex;gap:5px;justify-content:center}
+.kb button{flex:1;min-width:0;max-width:46px;height:54px;border:0;border-radius:8px;background:var(--soft);color:var(--ink);font-weight:800;font-size:15px;padding:0}
+.kb button.wide{max-width:76px;flex:1.6;font-size:13px}
+.kb button.g{background:var(--ok);color:#fff}.kb button.y{background:#d9a400;color:#fff}.kb button.x{background:#7b86a8;color:#fff;opacity:.7}
+.wmsg{text-align:center;font-weight:800;min-height:1.6em;margin:6px 0}
+/* connections */
+.cnw{max-width:660px}
+.cn{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.ct{min-height:74px;border:0;border-radius:12px;background:var(--soft);color:var(--ink);font-weight:800;font-size:clamp(12px,2.7vw,16px);padding:6px;line-height:1.15;overflow-wrap:anywhere}
+.ct.sel{background:var(--ink);color:var(--bg)}
+.ct.shake{animation:sh .35s}
+.grp{border-radius:12px;padding:12px;text-align:center;color:#141414;margin-bottom:8px}
+.grp b{display:block;font:600 17px Fredoka,sans-serif}
+.grp span{font-size:15px}
+.cnfoot{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;justify-content:space-between;margin-top:16px}
+@media(max-width:780px){.cw{grid-template-columns:minmax(0,1fr)}.board{margin:0 auto}}
+@media(max-width:600px){.lv button b{font-size:17px}.lv button{min-height:72px;padding:10px 4px}.nd{font-size:11px;min-height:52px;border-radius:10px;padding:4px 2px}.nd small{font-size:10px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{border:0;padding:2px 0}.stack td::before{content:attr(data-l)': ';color:var(--mut);font-weight:600}.stack td:first-child::before{content:''}.gh{font-size:12px;min-height:54px}.gh.r{font-size:14px}.gc{font-size:12px;border-radius:12px}.gg{gap:5px;grid-template-columns:58px repeat(3,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header>
+<svg class="clouds" viewBox="0 0 1200 160" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+<defs><g id="cl"><ellipse cx="60" cy="52" rx="60" ry="26"/><circle cx="42" cy="38" r="24"/><circle cx="76" cy="30" r="30"/></g></defs>
+<circle cx="1110" cy="38" r="44" fill="#ffcf33" opacity=".9"/>
+<g fill="#fff" opacity=".16"><use href="#cl" x="560" y="70"/><use href="#cl" x="860" y="10" transform="scale(1)"/><use href="#cl" x="1010" y="80"/><use href="#cl" x="300" y="-14"/></g>
+<g fill="#fff" opacity=".28"><use href="#cl" x="980" y="30"/></g>
+</svg>
+<div class="wrap">
+<a class="brand" href="#">
+<svg width="52" height="40" viewBox="0 0 120 80" aria-hidden="true"><use href="#cl" fill="#fff" y="2"/><circle cx="96" cy="18" r="14" fill="#ffcf33"/></svg>
+<div><h1>Cloudário</h1><small>Jogos diários de cloud computing</small></div></a>
+<div class="row" style="gap:10px;flex-wrap:nowrap"><button class="streak" id="streak" title="Sua sequência de dias jogados" onclick="location.hash=''"></button><div class="daynav"><button id="prev" aria-label="Dia anterior">‹</button><span id="dlabel"></span><button id="next" aria-label="Próximo dia">›</button></div></div>
+</div>
+</header>
+
+<main class="wrap">
+<section class="view" id="v-home">
+<p class="lead">Um desafio novo por dia, igual para todo mundo. Jogue todos, aprenda algo novo em cada um e compartilhe o placar do dia.</p>
+<div class="stk" id="stk"></div>
+<div class="games" id="cards"></div>
+<div class="share" id="share" hidden>
+<h3>Seu placar de hoje</h3>
+<pre id="sharetxt"></pre>
+<div class="row"><button class="btn" id="copy">Copiar resultado</button></div>
+</div>
+<p class="note">Protótipo para validação. Os puzzles são gerados a partir da data, então todos que abrirem no mesmo dia jogam o mesmo desafio. Use ‹ › para jogar dias anteriores.</p>
+</section>
+
+<section class="view" id="v-cruzadinha">
+<a class="back" href="#">← Todos os jogos</a>
+<div class="top"><h2>Cruzadinha Cloud</h2><div class="row"><span class="timer" id="cwtime">0:00</span></div></div>
+<div class="cw">
+<div>
+<div class="clue-bar" id="cluebar"></div>
+<div class="board" id="board"></div>
+<div class="row" style="margin-top:16px">
+<button class="btn" id="cwhint">Dica: 1 letra</button>
+<button class="btn ghost" id="cwcheck">Verificar</button>
+<button class="btn ghost" id="cwreveal">Revelar palavra</button>
+</div>
+<p id="cwmsg" style="font-weight:800;margin:12px 0 0"></p>
+</div>
+<div class="clues" id="clues"></div>
+</div>
+<div class="learn" id="cwlearn" hidden></div>
+</section>
+
+<section class="view" id="v-grid">
+<a class="back" href="#">← Todos os jogos</a>
+<div class="top"><h2>Cloud Grid</h2></div>
+<p class="lead" style="margin-bottom:6px">Preencha cada casa com um serviço daquele provedor que pertença à categoria da coluna. Você tem 9 palpites e não pode repetir serviço.</p>
+<div class="ginfo"><span>Palpites: <b id="gleft">9</b></span><span class="lives" id="lives"></span><span id="gscore"></span></div>
+<div class="gg" id="gg"></div>
+<div class="row" style="margin-top:16px"><button class="btn ghost" id="gstop">Desistir e ver respostas</button></div>
+</section>
+
+<section class="view" id="v-arquitetura">
+<a class="back" href="#">← Todos os jogos</a>
+<div class="top"><h2>Monte a Arquitetura</h2><span class="ginfo" style="margin:0"><span>Vidas:</span><span class="lives" id="arlives"></span></span></div>
+<p class="lead" id="ardesc" style="margin-bottom:8px"></p>
+<div class="arch" id="arch"></div>
+<div class="arbar" id="arbar"></div>
+<div class="tray" id="tray"></div>
+<div class="endbox" id="arend" hidden></div>
+</section>
+
+<section class="view" id="v-quiz">
+<a class="back" href="#">← Todos os jogos</a>
+<div class="top"><h2>Quiz de Arquitetura</h2></div>
+<p class="lead" style="margin-bottom:14px">10 decisões de arquitetura por nível. Escolha a melhor opção para cada cenário; cada resposta vem com a explicação. Cada dia cobre 10 temas diferentes, e uma pergunta só volta a aparecer depois de 7 dias. Os domínios seguem os das certificações de arquitetura de AWS, Azure e Google Cloud.</p>
+<div class="lv" id="lv"></div>
+<div class="qbox" id="qbox"></div>
+</section>
+
+<section class="view" id="v-bingo">
+<a class="back" href="#">← Todos os jogos</a>
+<div class="top"><h2>Cloud Bingo</h2></div>
+<p class="lead" style="margin-bottom:14px">Um serviço por vez: coloque cada carta numa casa da cartela em que ela se encaixe, pela categoria ou pelo provedor. São 20 cartas para 16 casas. Errar ou pular gasta a carta. Complete linhas para fazer bingo!</p>
+<div class="bgtop"><div class="bgcard" id="bgcard"></div><div class="bgside"><div class="bgdeck" id="bgdeck"></div></div></div>
+<div class="bb" id="bb"></div>
+<div class="bgact"><button class="btn ghost" id="bgskip">Pular carta</button><span id="bgstat" style="font-weight:800"></span></div>
+<div class="endbox" id="bgend" hidden></div>
+</section>
+
+<section class="view" id="v-cloudle">
+<a class="back" href="#">← Todos os jogos</a>
+<div class="top"><h2>Cloudle</h2><span class="pill">5 letras · 6 tentativas</span></div>
+<div class="wb" id="wb"></div>
+<p class="wmsg" id="wmsg"></p>
+<div class="kb" id="kb"></div>
+<div class="endbox" id="wend" hidden></div>
+</section>
+
+<section class="view" id="v-connections">
+<a class="back" href="#">← Todos os jogos</a>
+<div class="top"><h2>Cloud Connections</h2></div>
+<p class="lead" style="margin-bottom:14px">Encontre 4 grupos de 4 termos que têm algo em comum. Cuidado com as pegadinhas: alguns termos parecem caber em mais de um grupo.</p>
+<div class="cnw"><div id="cnsolved"></div><div class="cn" id="cn"></div>
+<div class="cnfoot"><span class="ginfo" style="margin:0"><span>Erros restantes:</span><span class="lives" id="cnlives"></span></span>
+<div class="row"><button class="btn ghost" id="cnshuf">Embaralhar</button><button class="btn ghost" id="cnclr">Limpar</button><button class="btn" id="cnsub">Enviar</button></div></div></div>
+</section>
+</main>
+<footer class="foot"><div class="reset" id="reset"><button class="linkbtn" id="rst1">Zerar meu progresso</button></div></footer>
+
+<div class="ov" id="ov" role="dialog" aria-modal="true" aria-labelledby="pickt">
+<div class="pick">
+<h3 id="pickt"></h3><p id="picks"></p>
+<input id="q" placeholder="Digite um serviço…" autocomplete="off" aria-label="Buscar serviço">
+<ul class="opts" id="opts"></ul>
+<div class="row" style="margin-top:10px;justify-content:flex-end"><button class="btn ghost" id="pclose">Cancelar</button></div>
+</div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+//GEN-START
+const WORDS=[
+["LAMBDA","Funções serverless da AWS"],["CACHE","Camada que guarda dados quentes para responder mais rápido"],
+["PROXY","Intermediário entre o cliente e o servidor"],["DOCKER","Ferramenta que popularizou os containers"],
+["POD","Menor unidade implantável no Kubernetes"],["NODE","Máquina worker de um cluster Kubernetes"],
+["REGIAO","Área geográfica com vários data centers do provedor"],["ZONA","Zona de disponibilidade, abreviando"],
+["BUCKET","Onde os objetos ficam guardados no S3"],["UPTIME","Tempo em que o sistema ficou no ar"],
+["LATENCIA","Atraso entre a requisição e a resposta"],["DDOS","Ataque que derruba serviços por excesso de tráfego"],
+["VPC","Rede privada virtual na AWS (sigla)"],["SUBNET","Faixa de IPs dentro de uma rede virtual"],
+["DNS","Traduz nomes de domínio em endereços IP"],["CDN","Rede de borda que entrega conteúdo perto do usuário"],
+["API","Contrato para sistemas conversarem entre si"],["TERRAFORM","Ferramenta de IaC da HashiCorp"],
+["YAML","Formato dos manifests do Kubernetes"],["HELM","Gerenciador de pacotes do Kubernetes"],
+["SHARD","Pedaço de um banco particionado horizontalmente"],["REPLICA","Cópia de um banco para leitura ou alta disponibilidade"],
+["FAILOVER","Troca automática para o ambiente reserva"],["BACKUP","Cópia de segurança dos dados"],
+["SNAPSHOT","Foto de um disco em um instante"],["TENANT","Cada cliente isolado numa arquitetura multi-..."],
+["FILA","Onde as mensagens esperam para ser processadas, como no SQS"],["EGRESS","Tráfego de saída, famoso por pesar na fatura"],
+["AZURE","Nuvem da Microsoft"],["BIGQUERY","Data warehouse serverless do Google Cloud"],
+["REDIS","Banco em memória muito usado como cache"],["KAFKA","Plataforma de streaming de eventos"],
+["GATEWAY","Porta de entrada única para as APIs"],["FIREWALL","Filtra o tráfego permitido na rede"],
+["ESCALAR","Aumentar a capacidade conforme a demanda"],["FINOPS","Prática de gestão de custos na nuvem"],
+["IAM","Serviço que controla quem acessa o quê na AWS"],["SLA","Acordo de nível de serviço (sigla)"],
+["CLUSTER","Conjunto de máquinas trabalhando juntas"],["LOGS","Registros de eventos da aplicação"],
+["METRICA","Número acompanhado no monitoramento, como uso de CPU"],["DEPLOY","Colocar uma nova versão em produção"],
+["ROLLBACK","Voltar para a versão anterior depois de um problema"],["NGINX","Servidor web e proxy reverso muito popular"],
+["LINUX","Sistema da grande maioria dos servidores na nuvem"],["ENDPOINT","URL pela qual se acessa um serviço"],
+["TOKEN","Credencial temporária de acesso"],["OAUTH","Protocolo de autorização delegada"],
+["SPOT","Instância barata que pode ser interrompida a qualquer momento"],["ARN","Identificador único de um recurso na AWS (sigla)"],
+["VERCEL","Plataforma de deploy de front-end criadora do Next.js"],["ISTIO","Service mesh popular no Kubernetes"],
+["GRAFANA","Ferramenta de dashboards de observabilidade"],["ALERTA","Notificação disparada quando a métrica passa do limite"],
+["ORIGEM","Servidor de onde a CDN busca o conteúdo"],["EDGE","Computação feita perto do usuário, na borda"]
+];
+function hashStr(s){let h=1779033703^s.length;for(let i=0;i<s.length;i++){h=Math.imul(h^s.charCodeAt(i),3432918353);h=h<<13|h>>>19}return h>>>0}
+function rng(seed){let a=seed>>>0;return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function shuffle(arr,r){const a=arr.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function genCross(seed){
+  const MAX=10,TARGET=9;let best=null;
+  for(let at=0;at<40;at++){
+    const r=rng(seed+at*7919),bank=shuffle(WORDS,r),cells=new Map(),placed=[];
+    let b={r0:0,r1:0,c0:0,c1:0};const K=(a,c)=>a+','+c;
+    const put=(w,r0,c0,d)=>{const dr=d==='v'?1:0,dc=1-dr;for(let i=0;i<w[0].length;i++){const k=K(r0+dr*i,c0+dc*i);const c=cells.get(k)||{ch:w[0][i]};c[d]=1;cells.set(k,c)}
+      b={r0:Math.min(b.r0,r0),r1:Math.max(b.r1,r0+dr*(w[0].length-1)),c0:Math.min(b.c0,c0),c1:Math.max(b.c1,c0+dc*(w[0].length-1))};placed.push({w:w[0],clue:w[1],r:r0,c:c0,d})};
+    const fits=(word,r0,c0,d)=>{const dr=d==='v'?1:0,dc=1-dr,L=word.length;let inter=0;
+      if(cells.has(K(r0-dr,c0-dc))||cells.has(K(r0+dr*L,c0+dc*L)))return -1;
+      for(let i=0;i<L;i++){const rr=r0+dr*i,cc=c0+dc*i,cell=cells.get(K(rr,cc));
+        if(cell){if(cell.ch!==word[i]||cell[d])return -1;inter++}
+        else if(cells.has(K(rr+dc,cc+dr))||cells.has(K(rr-dc,cc-dr)))return -1}
+      if(Math.max(b.r1,r0+dr*(L-1))-Math.min(b.r0,r0)+1>MAX||Math.max(b.c1,c0+dc*(L-1))-Math.min(b.c0,c0)+1>MAX)return -1;
+      return inter};
+    const first=bank.find(w=>w[0].length>=6&&w[0].length<=9);put(first,0,0,'h');
+    for(const w of bank){
+      if(placed.length>=TARGET)break;
+      if(placed.some(p=>p.w===w[0]))continue;
+      const cands=[];
+      for(const [k,cell] of cells){const [rr,cc]=k.split(',').map(Number);
+        for(let i=0;i<w[0].length;i++){if(w[0][i]!==cell.ch)continue;
+          for(const d of ['h','v']){if(cell[d])continue;const dr=d==='v'?1:0,dc=1-dr;const s=fits(w[0],rr-dr*i,cc-dc*i,d);if(s>0)cands.push([s+r()*.5,rr-dr*i,cc-dc*i,d])}}}
+      if(cands.length){cands.sort((x,y)=>y[0]-x[0]);const c=cands[0];put(w,c[1],c[2],c[3])}
+    }
+    const score=placed.length*100-((b.r1-b.r0+1)*(b.c1-b.c0+1))/10;
+    if(!best||score>best.score)best={score,placed,b};
+    if(placed.length>=TARGET)break;
+  }
+  const {placed,b}=best,rows=b.r1-b.r0+1,cols=b.c1-b.c0+1;
+  const grid=Array.from({length:rows},()=>Array(cols).fill(null));
+  placed.forEach(p=>{p.r-=b.r0;p.c-=b.c0;for(let i=0;i<p.w.length;i++){const rr=p.r+(p.d==='v'?i:0),cc=p.c+(p.d==='h'?i:0);grid[rr][cc]=p.w[i]}});
+  let n=0;const nums={};
+  for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){const st=placed.filter(p=>p.r===r&&p.c===c);if(st.length){n++;nums[r+','+c]=n;st.forEach(p=>p.num=n)}}
+  placed.sort((x,y)=>x.num-y.num);
+  return {rows,cols,grid,words:placed,nums};
+}
+//GEN-END
+
+const SVC=[
+["aws","Lambda","fn"],["aws","Lambda@Edge","fn cdn"],["aws","EKS","k8s"],["aws","Fargate","ctr"],["aws","App Runner","ctr"],["aws","ECS","orq"],
+["aws","S3","obj"],["aws","S3 Glacier","obj"],["aws","EFS","fs"],["aws","DynamoDB","nosql"],["aws","DocumentDB","nosql"],["aws","Keyspaces","nosql"],["aws","Neptune","nosql"],
+["aws","RDS","sql"],["aws","Aurora","sql"],["aws","Redshift","dw"],["aws","Athena","an"],["aws","SQS","msg"],["aws","SNS","msg"],["aws","EventBridge","msg"],["aws","Kinesis","msg"],["aws","MSK","msg"],
+["aws","CloudFront","cdn"],["aws","CloudWatch","mon"],["aws","X-Ray","mon"],["aws","IAM","iam"],["aws","Cognito","iam"],["aws","IAM Identity Center","iam"],
+["aws","Secrets Manager","sec"],["aws","KMS","sec"],["aws","EC2","vm"],["aws","Lightsail","vm"],["aws","CloudFormation","iac"],["aws","CDK","iac"],
+["aws","Route 53","dns"],["aws","SageMaker","ml"],["aws","Bedrock","ml"],["aws","ElastiCache","cache"],["aws","MemoryDB","cache"],
+["az","Azure Functions","fn"],["az","AKS","k8s"],["az","Container Apps","ctr"],["az","Container Instances","ctr"],["az","Blob Storage","obj"],["az","Azure Files","fs"],
+["az","Cosmos DB","nosql"],["az","Table Storage","nosql"],["az","Azure SQL Database","sql"],["az","Azure Database for PostgreSQL","sql"],["az","Azure Database for MySQL","sql"],
+["az","Synapse Analytics","dw"],["az","Microsoft Fabric","dw"],["az","Service Bus","msg"],["az","Event Grid","msg"],["az","Event Hubs","msg"],
+["az","Front Door","cdn"],["az","Azure CDN","cdn"],["az","Azure Monitor","mon"],["az","Application Insights","mon"],["az","Log Analytics","mon"],
+["az","Entra ID","iam"],["az","Key Vault","sec"],["az","Virtual Machines","vm"],["az","ARM Templates","iac"],["az","Bicep","iac"],["az","Azure DNS","dns"],
+["az","Azure Machine Learning","ml"],["az","Azure AI Foundry","ml"],["az","Azure Cache for Redis","cache"],
+["gcp","Cloud Run functions","fn"],["gcp","GKE","k8s"],["gcp","Cloud Run","ctr"],["gcp","Cloud Storage","obj"],["gcp","Filestore","fs"],["gcp","Firestore","nosql"],["gcp","Bigtable","nosql"],
+["gcp","Cloud SQL","sql"],["gcp","Spanner","sql"],["gcp","AlloyDB","sql"],["gcp","BigQuery","dw"],["gcp","Pub/Sub","msg"],["gcp","Eventarc","msg"],
+["gcp","Cloud CDN","cdn"],["gcp","Cloud Monitoring","mon"],["gcp","Cloud Logging","mon"],["gcp","Cloud Trace","mon"],["gcp","Cloud IAM","iam"],["gcp","Identity Platform","iam"],
+["gcp","Secret Manager","sec"],["gcp","Cloud KMS","sec"],["gcp","Compute Engine","vm"],["gcp","Infrastructure Manager","iac"],["gcp","Cloud DNS","dns"],
+["gcp","Vertex AI","ml"],["gcp","Memorystore","cache"],["gcp","Dataflow","an"]
+].map(([p,n,c])=>({p,n,c:c.split(' ')}));
+const CATS={fn:"Funções serverless",k8s:"Kubernetes gerenciado",ctr:"Containers sem gerenciar servidor",obj:"Armazenamento de objetos",nosql:"Banco NoSQL",sql:"Banco relacional",
+dw:"Data warehouse",msg:"Mensageria e eventos",cdn:"CDN / borda",mon:"Monitoramento e logs",iam:"Identidade e acesso",sec:"Segredos e chaves",vm:"Máquinas virtuais",
+iac:"Infra como código",dns:"DNS",ml:"IA e machine learning",cache:"Cache em memória"};
+const PROV={aws:["AWS","#ff9900"],az:["Azure","#0a84ff"],gcp:["GCP","#34a853"]};
+const PKEYS=["aws","az","gcp"];
+const GLOSS={LAMBDA:"Executa código sob demanda, cobrando por milissegundo, sem servidor para gerenciar.",EGRESS:"Entrada de dados na nuvem costuma ser grátis; a saída é cobrada por GB.",
+SHARD:"Divide os dados entre vários bancos para escalar escrita e leitura.",FAILOVER:"Peça central de alta disponibilidade: o tráfego muda para a réplica saudável.",
+SPOT:"Pode sair até 90% mais barata que on-demand, mas o provedor pode tomar de volta.",TENANT:"Em SaaS, isolar tenants é uma decisão de arquitetura com impacto em custo e segurança.",
+FINOPS:"Une finanças, engenharia e produto para que cada time saiba quanto sua nuvem custa.",POD:"Agrupa um ou mais containers que compartilham rede e armazenamento."};
+
+const hearts=(left,tot)=>Array.from({length:tot},(_,i)=>'<svg viewBox="0 0 24 24" class="'+(i<left?'on':'off')+'" aria-hidden="true"><path d="M12 20.5 4.6 13.3A4.8 4.8 0 0 1 12 7.2a4.8 4.8 0 0 1 7.4 6.1z" stroke-linejoin="round"/></svg>').join('')+'<span style="position:absolute;left:-9999px">'+left+' de '+tot+'</span>';
+const norm=s=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const TZ='America/Sao_Paulo',LAUNCH='2026-11-01';
+const today=new Intl.DateTimeFormat('en-CA',{timeZone:TZ,year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+const addDays=(s,n)=>{const d=new Date(s+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)};
+const dayNum=s=>Math.round((new Date(s+'T12:00:00Z')-new Date(LAUNCH+'T12:00:00Z'))/864e5)+1;
+const fmtDay=s=>new Date(s+'T12:00:00Z').toLocaleDateString('pt-BR',{day:'numeric',month:'short',timeZone:'UTC'});
+const fmtT=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+let day=today,S,CW,G;
+const mem={};
+const DATA_VER='3';
+function wipeAll(){for(const k in mem)delete mem[k];PD=[];try{Object.keys(localStorage).filter(k=>k.startsWith('cloudario:')).forEach(k=>localStorage.removeItem(k));localStorage.setItem('cloudario:ver',DATA_VER)}catch(e){}}
+try{if(localStorage.getItem('cloudario:ver')!==DATA_VER){Object.keys(localStorage).filter(k=>k.startsWith('cloudario:')).forEach(k=>localStorage.removeItem(k));localStorage.setItem('cloudario:ver',DATA_VER)}}catch(e){}
+function load(){try{const v=localStorage.getItem('cloudario:'+day);if(v)return JSON.parse(v)}catch(e){}return mem[day]?JSON.parse(mem[day]):null}
+function save(){const v=JSON.stringify(S);mem[day]=v;try{localStorage.setItem('cloudario:'+day,v)}catch(e){}}
+function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove('on'),2200)}
+
+function setupDay(){
+  const seed=hashStr('cloudario'+day);
+  CW=genCross(seed);
+  const r=rng(seed^0x9e3779b9);
+  G={cols:shuffle(Object.keys(CATS),r).slice(0,3)};
+  const def={cw:{e:{},t:0,done:false,checks:0,reveals:0,hints:0},g:{cells:Array(9).fill(null),left:9,used:[],over:false},ar:{done:{},err:0,hints:[],tried:{},over:false},wd:{g:[],over:false,won:false},cn:{solved:[],mist:0,tried:[],over:false},qz:{f:{a:[],p:[],adv:0},m:{a:[],p:[],adv:0},d:{a:[],p:[],adv:0}},bg:{pos:0,cells:Array(16).fill(null),log:[],over:false}};
+  S=Object.assign(def,load()||{});if(S.qzv!==3){S.qz=def.qz;S.qzv=3}if(S.arv!==2){S.ar=def.ar;S.arv=2}arch.setup(seed);conn.setup(seed);quiz.setup(seed);bingo.setup(seed);wcur='';
+  if(!S.ar.used){S.ar.used=[];Object.values(S.ar.done).forEach(k=>{const i=AR.tray.findIndex((t,j)=>t===k&&!S.ar.used.includes(j));if(i>=0)S.ar.used.push(i)})}
+  $('dlabel').textContent='#'+dayNum(day)+' · '+fmtDay(day)+(day===today?' (hoje)':'');
+  $('prev').disabled=day<=LAUNCH;$('next').disabled=day>=today;
+  cw.build();grid.build();arch.build();cloudle.build();conn.build();quiz.build();bingo.build();home();
+}
+
+/* SEQUÊNCIA (STREAK) */
+const FLAME='<svg viewBox="0 0 24 24" class="fl" aria-hidden="true"><path fill="#ff7a1a" d="M12 2c1 3.2-.6 5-2 6.6C8.6 10.2 7 12 7 14.6A5 5 0 0 0 12 20a5 5 0 0 0 5-5.2c0-2.2-1-3.8-2.2-5 .1 1.6-.5 2.8-1.6 3.3.4-3.6-1-7.6-1.2-11.1z"/><path fill="#ffd23f" d="M12 20a2.8 2.8 0 0 1-2.8-2.9c0-1.6 1.2-2.6 2.2-3.8.3 1.2 1 1.8 1.8 2.2.6.3 1.6 1 1.6 2.1A2.8 2.8 0 0 1 12 20z"/></svg>';
+const MILES=[3,7,14,30,60,100];
+let PD=[];
+function pdLoad(){try{const v=localStorage.getItem('cloudario:dias');if(v)return JSON.parse(v)}catch(e){}return PD}
+function pdSave(a){PD=a;try{localStorage.setItem('cloudario:dias',JSON.stringify(a))}catch(e){}}
+function streakInfo(){const set=new Set(pdLoad());let cur=0,d=set.has(today)?today:addDays(today,-1);while(set.has(d)){cur++;d=addDays(d,-1)}
+  const all=[...set].sort();let best=0,run=0,prev=null;all.forEach(x=>{run=prev&&addDays(prev,1)===x?run+1:1;best=Math.max(best,run);prev=x});
+  return {cur,best,playedToday:set.has(today),total:set.size,set}}
+function anyDone(){const Z=S.qz;return S.cw.done||S.bg.over||S.g.over||S.ar.over||S.wd.over||S.cn.over||['f','m','d'].some(l=>Z[l].adv>=10)}
+function markPlayed(){if(day!==today||!anyDone())return;const a=pdLoad();if(a.includes(today))return;a.push(today);pdSave(a.slice(-400));
+  const {cur}=streakInfo();const m=MILES.includes(cur);setTimeout(()=>toast(m?'Sequência de '+cur+' dias! Conquista desbloqueada':cur===1?'Sequência iniciada! Volte amanhã para manter':'Sequência de '+cur+' dias. Continue amanhã!'),350)}
+function renderStreak(){const st=streakInfo();
+  const b=$('streak');b.innerHTML=FLAME+'<span>'+st.cur+'</span>';b.classList.toggle('off',!st.playedToday);b.setAttribute('aria-label','Sequência: '+st.cur+' dia'+(st.cur===1?'':'s'));
+  const wk=[];for(let i=6;i>=0;i--){const d=addDays(today,-i);wk.push('<div><i class="'+(st.set.has(d)?'on':'')+(d===today?' today':'')+'">'+(st.set.has(d)?'✓':'')+'</i>'+new Date(d+'T12:00:00Z').toLocaleDateString('pt-BR',{weekday:'short',timeZone:'UTC'}).replace('.','')+'</div>')}
+  const msg=st.playedToday?'Sequência garantida hoje!<br><span>Volte amanhã para chegar a '+(st.cur+1)+' dias.</span>'
+    :st.cur>0?'Jogue hoje para não perder a sequência de '+st.cur+' dia'+(st.cur>1?'s':'')+'.<br><span>Basta terminar qualquer um dos jogos.</span>'
+    :'Comece sua sequência hoje.<br><span>Termine qualquer jogo do dia e volte amanhã para continuar.</span>';
+  $('stk').innerHTML='<div class="big">'+FLAME+'<div>'+st.cur+'<small>'+(st.cur===1?'dia de sequência':'dias seguidos')+'</small></div></div><div><p class="msg">'+msg+'</p><div class="week">'+wk.join('')+'</div>'+
+    '<div class="miles">'+MILES.map(m=>'<span class="'+(st.best>=m?'got':'')+'">'+m+' dias</span>').join('')+'<span>Recorde: '+st.best+'</span></div></div>'}
+
+/* HOME */
+function home(){
+  const c=S.cw,g=S.g,gs=g.cells.filter(Boolean).length,A=S.ar,W=S.wd,C=S.cn;
+  const pill=(done,txt,prog)=>done?'<span class="pill ok">✓ '+txt+'</span>':prog?'<span class="pill">'+prog+'</span>':'<span class="pill go">Jogar</span>';
+  const arTot=AR.sc.n.filter(x=>x.ok).length,arOk=Object.keys(A.done).length;
+  const ic={
+   cw:'<svg class="mini" viewBox="0 0 64 64" aria-hidden="true">'+[[0,1],[1,1],[2,1],[3,1],[1,0],[1,2],[1,3],[3,2],[3,3]].map(([x,y])=>'<rect x="'+(x*16+1)+'" y="'+(y*16+1)+'" width="14" height="14" rx="3" fill="var(--soft)" stroke="var(--sky2)" stroke-width="1.5"/>').join('')+'</svg>',
+   g:'<svg class="mini" viewBox="0 0 64 64" aria-hidden="true">'+[0,1,2,3,4,5,6,7,8].map(i=>'<rect x="'+((i%3)*21+1)+'" y="'+(Math.floor(i/3)*21+1)+'" width="19" height="19" rx="4" fill="'+([0,4,5,8].includes(i)?'var(--ok)':'var(--soft)')+'"/>').join('')+'</svg>',
+   ar:'<svg class="mini" viewBox="0 0 64 64" aria-hidden="true"><g stroke="var(--sky2)" stroke-width="2" stroke-dasharray="3 3"><line x1="10" y1="32" x2="32" y2="12"/><line x1="10" y1="32" x2="32" y2="52"/><line x1="32" y1="12" x2="54" y2="32"/></g><rect x="1" y="24" width="18" height="16" rx="4" fill="var(--ink)"/><rect x="23" y="4" width="18" height="16" rx="4" fill="var(--ok)"/><rect x="23" y="44" width="18" height="16" rx="4" fill="var(--soft)" stroke="var(--sky2)" stroke-dasharray="3 2"/><rect x="45" y="24" width="18" height="16" rx="4" fill="var(--soft)" stroke="var(--sky2)" stroke-dasharray="3 2"/></svg>',
+   wd:'<svg class="mini" viewBox="0 0 64 64" aria-hidden="true">'+['var(--ok)','#d9a400','#7b86a8','var(--ok)','var(--soft)'].map((f,i)=>'<rect x="'+(i*12.8+.5)+'" y="24" width="11" height="16" rx="3" fill="'+f+'"/>').join('')+'</svg>',
+   qz:'<svg class="mini" viewBox="0 0 64 64" aria-hidden="true"><rect x="1" y="4" width="62" height="14" rx="7" fill="var(--soft)"/><rect x="1" y="24" width="62" height="14" rx="7" fill="var(--ok)"/><rect x="1" y="44" width="62" height="14" rx="7" fill="var(--soft)"/><circle cx="9" cy="31" r="4" fill="#fff"/></svg>',
+   bg:'<svg class="mini" viewBox="0 0 64 64" aria-hidden="true">'+Array.from({length:16},(_,i)=>'<rect x="'+((i%4)*16+1)+'" y="'+(Math.floor(i/4)*16+1)+'" width="14" height="14" rx="4" fill="'+([0,5,10,15].includes(i)?'var(--ok)':[2,7].includes(i)?'var(--sky2)':'var(--soft)')+'"/>').join('')+'</svg>',
+   cn:'<svg class="mini" viewBox="0 0 64 64" aria-hidden="true">'+Array.from({length:16},(_,i)=>'<rect x="'+((i%4)*16+1)+'" y="'+(Math.floor(i/4)*16+1)+'" width="14" height="14" rx="3" fill="'+(i<4?'#f9df6d':i<8?'#a0c35a':'var(--soft)')+'"/>').join('')+'</svg>'};
+  const card=(href,icon,t,d,meta,st)=>'<a class="game" href="'+href+'">'+icon+'<h3>'+t+'</h3><p>'+d+'</p>'+(meta?'<p class="cats">'+meta+'</p>':'')+'<div class="st"><span></span>'+st+'</div></a>';
+  $('cards').innerHTML=
+    card('#arquitetura',ic.ar,'Monte a Arquitetura','Complete o diagrama de um sistema real escolhendo a peça certa para cada casa.','Hoje: '+esc(AR.sc.t),pill(A.over,arOk+'/'+arTot,arOk||A.err?arOk+'/'+arTot+' peças':''))+
+    (()=>{const Z=S.qz,dn=['f','m','d'].filter(l=>Z[l].adv>=10),pr=['f','m','d'].some(l=>Z[l].a.length);
+      return card('#quiz',ic.qz,'Quiz de Arquitetura','10 cenários de decisão por nível: fácil, médio e difícil.','Níveis: '+['f','m','d'].map(l=>QL[l]+(Z[l].adv>=10?' ✓':'')).join(' · '),pill(dn.length===3,'3 níveis',pr?dn.length+'/3 níveis':''))})()+
+    card('#cruzadinha',ic.cw,'Cruzadinha Cloud','Palavras cruzadas mini com termos de infraestrutura, redes, Kubernetes e custos.',CW.words.length+' palavras',pill(c.done,fmtT(c.t),Object.keys(c.e).length?'Em andamento':''))+
+    card('#grid',ic.g,'Cloud Grid','Jogo da velha de serviços: provedor na linha, categoria na coluna.','Hoje: '+G.cols.map(k=>CATS[k]).join(' · '),pill(g.over,gs+'/9',g.left<9?gs+'/9 · '+g.left+(g.left===1?' palpite':' palpites'):''))+
+    card('#cloudle',ic.wd,'Cloudle','Adivinhe o termo de cloud do dia em 6 tentativas.','',pill(W.over,W.won?W.g.length+'/6':'X/6',W.g.length?W.g.length+'/6':''))+
+    card('#connections',ic.cn,'Cloud Connections','16 termos, 4 grupos escondidos e algumas pegadinhas.','',pill(C.over,C.solved.length+'/4 grupos',C.solved.length||C.mist?C.solved.length+'/4 grupos':''))+
+    (()=>{const B=S.bg,f=B.cells.filter(Boolean).length,ln=bingo.lines().length;
+      return card('#bingo',ic.bg,'Cloud Bingo','Um serviço por vez: encaixe na cartela 4x4 pela categoria ou pelo provedor.','20 cartas · 16 casas',pill(B.over,f+'/16 · '+ln+' bingo'+(ln===1?'':'s'),B.pos?f+'/16 casas':''))})();
+  const parts=[];
+  if(A.over)parts.push('🏗️ Arquitetura: '+arOk+'/'+arTot+' · '+A.err+' erro'+(A.err===1?'':'s')+(A.hints.length?' · '+A.hints.length+' dica'+(A.hints.length>1?'s':''):''));
+  if(c.done){const aj=(c.hints?c.hints+' dica'+(c.hints>1?'s':''):'')+(c.reveals?(c.hints?', ':'')+c.reveals+' revelada'+(c.reveals>1?'s':''):'');parts.push('🧩 Cruzadinha: '+fmtT(c.t)+(aj?' ('+aj+')':' sem ajuda'))}
+  {const Z=S.qz,dn=['f','m','d'].filter(l=>Z[l].adv>=10);if(dn.length)parts.push('🧠 Quiz: '+dn.map(l=>QL[l]+' '+quiz.score(l)+'/10').join(' · '))}
+  if(S.bg.over){const B=S.bg,ln=bingo.lines().length;parts.push('🎱 Bingo: '+B.cells.filter(Boolean).length+'/16 · '+ln+' bingo'+(ln===1?'':'s'));for(let r=0;r<4;r++)parts.push(B.cells.slice(r*4,r*4+4).map(x=>x?'🟩':'⬜').join(''))}
+  if(W.over)parts.push('🔤 Cloudle: '+(W.won?W.g.length:'X')+'/6');
+  if(C.over)parts.push('🔗 Connections: '+(C.solved.map(i=>CNE[i]).join('')+(C.solved.length<4?' ❌':'')).trim()+(C.mist?' ('+C.mist+' erro'+(C.mist>1?'s':'')+')':''));
+  if(g.over){parts.push('🔳 Cloud Grid: '+gs+'/9');for(let r=0;r<3;r++)parts.push(g.cells.slice(r*3,r*3+3).map(x=>x?'🟩':'⬜').join(''))}
+  markPlayed();renderStreak();
+  {const st=streakInfo();if(parts.length&&day===today&&st.cur>1)parts.push('🔥 Sequência: '+st.cur+' dias')}
+  $('share').hidden=!parts.length;
+  $('sharetxt').textContent='☁️ Cloudário #'+dayNum(day)+'\n'+parts.join('\n');
+}
+$('copy').onclick=()=>{navigator.clipboard.writeText($('sharetxt').textContent).then(()=>toast('Resultado copiado!'),()=>toast('Não deu para copiar; selecione o texto acima.'))};
+
+/* CRUZADINHA */
+const cw={dir:'h',cur:null,
+  build(){
+    const b=$('board'),cs='min(42px,calc((100vw - 48px)/'+CW.cols+' - 3px))';
+    b.style.setProperty('--cs',cs);b.style.gridTemplateColumns='repeat('+CW.cols+',var(--cs))';
+    let h='';
+    for(let r=0;r<CW.rows;r++)for(let c=0;c<CW.cols;c++){const k=r+','+c;
+      if(!CW.grid[r][c]){h+='<div class="cell"></div>';continue}
+      h+='<div class="cell w" data-k="'+k+'">'+(CW.nums[k]?'<span class="n">'+CW.nums[k]+'</span>':'')+'<input maxlength="2" inputmode="text" autocapitalize="characters" aria-label="Linha '+(r+1)+' coluna '+(c+1)+'" data-k="'+k+'" value="'+esc(S.cw.e[k]||'')+'"></div>'}
+    b.innerHTML=h;
+    const list=d=>CW.words.map((w,i)=>w.d===d?'<li><button data-i="'+i+'"><b>'+w.num+'</b><span>'+esc(w.clue)+' <small>('+w.w.length+')</small></span></button></li>':'').join('');
+    $('clues').innerHTML='<h3>Horizontais</h3><ol>'+list('h')+'</ol><h3>Verticais</h3><ol>'+list('v')+'</ol>';
+    this.cur=null;this.paint();this.learn();
+  },
+  word(k,d){return CW.words.findIndex(w=>w.d===d&&this.cellsOf(w).includes(k))},
+  cellsOf(w){return Array.from({length:w.w.length},(_,i)=>(w.r+(w.d==='v'?i:0))+','+(w.c+(w.d==='h'?i:0)))},
+  curWord(){if(!this.cur)return -1;let i=this.word(this.cur,this.dir);if(i<0){this.dir=this.dir==='h'?'v':'h';i=this.word(this.cur,this.dir)}return i},
+  ans(k){const [r,c]=k.split(',').map(Number);return CW.grid[r][c]},
+  wordOk(w){return this.cellsOf(w).every(k=>S.cw.e[k]===this.ans(k))},
+  paint(){
+    const wi=this.curWord(),wc=wi>=0?this.cellsOf(CW.words[wi]):[];
+    const good=new Set();CW.words.forEach(w=>{if(this.wordOk(w))this.cellsOf(w).forEach(k=>good.add(k))});
+    document.querySelectorAll('#board .cell.w').forEach(el=>{const k=el.dataset.k;el.classList.toggle('hl',wc.includes(k));el.classList.toggle('act',k===this.cur);el.classList.toggle('okc',S.cw.done||good.has(k))});
+    document.querySelectorAll('#clues button').forEach(bt=>{const w=CW.words[+bt.dataset.i];bt.classList.toggle('on',+bt.dataset.i===wi);bt.classList.toggle('solved',this.wordOk(w))});
+    const w=CW.words[wi];
+    $('cluebar').innerHTML=w?'<b>'+w.num+(w.d==='h'?' Horizontal':' Vertical')+'</b><span>'+esc(w.clue)+'</span>':'<span>Toque em uma casa ou dica para começar.</span>';
+    $('cwmsg').textContent=S.cw.done?'Resolvida em '+fmtT(S.cw.t)+'! Volte amanhã para uma nova.':'';
+    $('cwhint').disabled=$('cwcheck').disabled=$('cwreveal').disabled=S.cw.done;
+  },
+  focus(k){const el=document.querySelector('#board input[data-k="'+k+'"]');if(el)el.focus()},
+  step(n){const wi=this.curWord();if(wi<0)return;const cs=this.cellsOf(CW.words[wi]),i=cs.indexOf(this.cur)+n;if(i>=0&&i<cs.length)this.focus(cs[i]);else if(n>0)this.nextWord(1)},
+  nextWord(n){const wi=this.curWord(),j=(wi+n+CW.words.length)%CW.words.length,w=CW.words[j];this.dir=w.d;const cs=this.cellsOf(w);this.focus(cs.find(k=>!S.cw.e[k])||cs[0])},
+  set(k,ch){if(S.cw.done)return;if(ch)S.cw.e[k]=ch;else delete S.cw.e[k];const el=document.querySelector('#board input[data-k="'+k+'"]');el.value=ch||'';el.parentNode.classList.remove('bad');this.checkDone();save()},
+  checkDone(){const all=Object.keys(CW.nums).length&&CW.words.every(w=>this.cellsOf(w).every(k=>S.cw.e[k]===CW.grid[+k.split(',')[0]][+k.split(',')[1]]));
+    if(all&&!S.cw.done){S.cw.done=true;save();toast('Cruzadinha completa! ☁️');this.learn();home()}this.paint()},
+  learn(){const box=$('cwlearn');if(!S.cw.done){box.hidden=true;return}box.hidden=false;
+    box.innerHTML='<h3>Aprenda com a cruzadinha de hoje</h3><dl>'+CW.words.map(w=>'<div><dt>'+w.w+'</dt><dd>'+esc(w.clue)+(GLOSS[w.w]?'. '+esc(GLOSS[w.w]):'')+'</dd></div>').join('')+'</dl>'},
+};
+$('board').addEventListener('focusin',e=>{const k=e.target.dataset.k;if(!k)return;cw.cur=k;if(cw.word(k,cw.dir)<0)cw.dir=cw.dir==='h'?'v':'h';cw.paint()});
+$('board').addEventListener('mousedown',e=>{const k=e.target.dataset&&e.target.dataset.k;if(k&&k===cw.cur&&cw.word(k,cw.dir==='h'?'v':'h')>=0){cw.dir=cw.dir==='h'?'v':'h';cw.paint()}});
+$('board').addEventListener('input',e=>{const k=e.target.dataset.k;const v=norm(e.target.value).toUpperCase().replace(/[^A-Z]/g,'');const ch=v.slice(-1);cw.set(k,ch);if(ch)cw.step(1)});
+$('board').addEventListener('keydown',e=>{const k=e.target.dataset.k;if(!k)return;const [r,c]=k.split(',').map(Number);
+  const mv=(dr,dc)=>{let rr=r+dr,cc=c+dc;while(rr>=0&&cc>=0&&rr<CW.rows&&cc<CW.cols){if(CW.grid[rr][cc]){cw.dir=dr?'v':'h';cw.focus(rr+','+cc);return}rr+=dr;cc+=dc}};
+  if(e.key==='Backspace'){e.preventDefault();if(S.cw.e[k])cw.set(k,'');else{cw.step(-1);if(cw.cur!==k)cw.set(cw.cur,'')}}
+  else if(e.key==='ArrowRight'){e.preventDefault();mv(0,1)}else if(e.key==='ArrowLeft'){e.preventDefault();mv(0,-1)}
+  else if(e.key==='ArrowDown'){e.preventDefault();mv(1,0)}else if(e.key==='ArrowUp'){e.preventDefault();mv(-1,0)}
+  else if(e.key==='Tab'||e.key==='Enter'){e.preventDefault();cw.nextWord(e.shiftKey?-1:1)}});
+$('clues').addEventListener('click',e=>{const bt=e.target.closest('button');if(!bt)return;const w=CW.words[+bt.dataset.i];cw.dir=w.d;const cs=cw.cellsOf(w);cw.focus(cs.find(k=>!S.cw.e[k])||cs[0])});
+$('cwhint').onclick=()=>{if(S.cw.done)return;let wi=cw.curWord();if(wi<0){wi=CW.words.findIndex(w=>!cw.wordOk(w));cw.dir=CW.words[wi].d}
+  const cs=cw.cellsOf(CW.words[wi]);const k=(cw.cur&&cs.includes(cw.cur)&&S.cw.e[cw.cur]!==cw.ans(cw.cur))?cw.cur:cs.find(x=>S.cw.e[x]!==cw.ans(x));
+  if(!k){toast('Essa palavra já está certa');return}
+  S.cw.hints=(S.cw.hints||0)+1;cw.cur=k;cw.set(k,cw.ans(k));if(!S.cw.done){cw.focus(k);cw.step(1)}toast('Dica usada: letra '+cw.ans(k))};
+$('cwcheck').onclick=()=>{let bad=0;document.querySelectorAll('#board .cell.w').forEach(el=>{const k=el.dataset.k,[r,c]=k.split(',').map(Number),v=S.cw.e[k];const wrong=v&&v!==CW.grid[r][c];el.classList.toggle('bad',!!wrong);if(wrong)bad++});S.cw.checks++;save();toast(bad?bad+' letra'+(bad>1?'s':'')+' errada'+(bad>1?'s':''):'Nenhuma letra errada até agora')};
+$('cwreveal').onclick=()=>{let wi=cw.curWord();if(wi<0)wi=0;const w=CW.words[wi];S.cw.reveals++;cw.cellsOf(w).forEach((k,i)=>{S.cw.e[k]=w.w[i];const el=document.querySelector('#board input[data-k="'+k+'"]');el.value=w.w[i];el.parentNode.classList.remove('bad')});save();cw.checkDone()};
+setInterval(()=>{if(location.hash==='#cruzadinha'&&S&&!S.cw.done&&!document.hidden){S.cw.t++;$('cwtime').textContent=fmtT(S.cw.t);if(S.cw.t%5===0)save()}},1000);
+
+/* CLOUD GRID */
+let pickCell=-1,sel=0,optList=[];
+const grid={
+  build(){
+    let h='<div></div>'+G.cols.map(k=>'<div class="gh">'+CATS[k]+'</div>').join('');
+    PKEYS.forEach((p,r)=>{h+='<div class="gh r"><span class="prov"><span class="dot" style="background:'+PROV[p][1]+'"></span>'+PROV[p][0]+'</span></div>';
+      G.cols.forEach((c,ci)=>{const i=r*3+ci,v=S.g.cells[i];
+        if(v)h+='<button class="gc ok" disabled>'+esc(v)+'</button>';
+        else if(S.g.over){const ans=SVC.filter(s=>s.p===p&&s.c.includes(c)).map(s=>s.n);h+='<div class="gc miss">'+esc(ans.join(', '))+'</div>'}
+        else h+='<button class="gc" data-i="'+i+'" aria-label="'+PROV[p][0]+', '+CATS[c]+'">+</button>'})});
+    $('gg').innerHTML=h;
+    $('gleft').textContent=S.g.left;
+    $('lives').innerHTML=hearts(S.g.left,9);
+    const n=S.g.cells.filter(Boolean).length;
+    $('gscore').textContent=S.g.over?'Resultado: '+n+'/9. As casas cinzas mostram respostas aceitas.':'';
+    $('gstop').hidden=S.g.over;
+  },
+  open(i){pickCell=i;const p=PKEYS[Math.floor(i/3)],c=G.cols[i%3];
+    $('pickt').textContent=PROV[p][0]+' × '+CATS[c];$('picks').textContent='Restam '+S.g.left+' palpites.';
+    $('q').value='';this.filter();$('ov').classList.add('on');$('q').focus()},
+  close(){$('ov').classList.remove('on');pickCell=-1},
+  filter(){const q=norm($('q').value.trim());
+    optList=q?SVC.filter(s=>norm(s.n).includes(q)||norm(PROV[s.p][0]).includes(q)).slice(0,8):[];sel=0;
+    $('opts').innerHTML=optList.length?optList.map((s,i)=>'<li><button data-j="'+i+'" class="'+(i===sel?'sel':'')+'" '+(S.g.used.includes(s.n)?'disabled':'')+'><span>'+esc(s.n)+'</span><span class="tag">'+PROV[s.p][0]+(S.g.used.includes(s.n)?' · já usado':'')+'</span></button></li>').join('')
+      :q?'<li style="padding:10px 12px;color:var(--mut)">Nenhum serviço encontrado com esse nome.</li>':''},
+  guess(s){if(pickCell<0||S.g.used.includes(s.n))return;const i=pickCell,p=PKEYS[Math.floor(i/3)],c=G.cols[i%3];
+    S.g.left--;S.g.used.push(s.n);this.close();
+    if(s.p===p&&s.c.includes(c)){S.g.cells[i]=s.n;toast('Boa! '+s.n+' encaixa.')}
+    else{toast(s.n+(s.p!==p?' não é da '+PROV[p][0]:' não é '+CATS[c].toLowerCase()));setTimeout(()=>{const b=document.querySelector('.gc[data-i="'+i+'"]');if(b){b.classList.add('shake');setTimeout(()=>b.classList.remove('shake'),400)}},20)}
+    if(S.g.left<=0||S.g.cells.every(Boolean))S.g.over=true;
+    save();this.build();home()}
+};
+$('gg').addEventListener('click',e=>{const b=e.target.closest('.gc[data-i]');if(b)grid.open(+b.dataset.i)});
+$('q').addEventListener('input',()=>grid.filter());
+$('q').addEventListener('keydown',e=>{if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(!optList.length)return;sel=(sel+(e.key==='ArrowDown'?1:-1)+optList.length)%optList.length;document.querySelectorAll('#opts button').forEach((b,i)=>b.classList.toggle('sel',i===sel))}
+  else if(e.key==='Enter'&&optList[sel])grid.guess(optList[sel]);else if(e.key==='Escape')grid.close()});
+$('opts').addEventListener('click',e=>{const b=e.target.closest('button[data-j]');if(b)grid.guess(optList[+b.dataset.j])});
+$('pclose').onclick=()=>grid.close();
+$('ov').addEventListener('click',e=>{if(e.target.id==='ov')grid.close()});
+$('gstop').onclick=()=>{S.g.over=true;save();grid.build();home()};
+
+
+/* MONTE A ARQUITETURA */
+const PC={
+dns:["DNS","Traduz o domínio do site em endereço IP","Route 53","Azure DNS","Cloud DNS"],
+cdn:["CDN","Entrega conteúdo em cache perto do usuário","CloudFront","Front Door","Cloud CDN"],
+waf:["WAF","Bloqueia ataques como SQL injection antes da aplicação","AWS WAF","Azure WAF","Cloud Armor"],
+lb:["Load Balancer","Distribui o tráfego entre várias instâncias","Elastic Load Balancing","Load Balancer / App Gateway","Cloud Load Balancing"],
+apigw:["API Gateway","Porta de entrada das APIs: rotas, autenticação e limites","API Gateway","API Management","API Gateway / Apigee"],
+fn:["Função serverless","Executa código sob demanda a cada evento","Lambda","Azure Functions","Cloud Run functions"],
+vm:["VMs com auto scaling","Servidores que aumentam e diminuem com a carga","EC2 Auto Scaling","VM Scale Sets","Managed Instance Groups"],
+k8s:["Containers (Kubernetes)","Roda serviços em containers orquestrados","EKS","AKS","GKE"],
+sql:["Banco relacional","Dados transacionais com SQL e integridade","RDS / Aurora","Azure SQL Database","Cloud SQL"],
+nosql:["Banco NoSQL","Chave-valor ou documentos com escala automática","DynamoDB","Cosmos DB","Firestore"],
+cache:["Cache em memória","Responde leituras repetidas em milissegundos","ElastiCache","Azure Cache for Redis","Memorystore"],
+obj:["Object storage","Guarda arquivos de forma barata e durável","S3","Blob Storage","Cloud Storage"],
+queue:["Fila","Guarda tarefas para processar depois, sem perder nenhuma","SQS","Service Bus (filas)","Cloud Tasks"],
+topic:["Tópico pub/sub","Publica um evento para vários assinantes ao mesmo tempo","SNS / EventBridge","Event Grid","Pub/Sub"],
+stream:["Streaming de eventos","Recebe um fluxo contínuo de eventos em ordem","Kinesis / MSK","Event Hubs","Pub/Sub / Managed Kafka"],
+etl:["Processamento (ETL)","Limpa e transforma dados brutos","Glue","Data Factory","Dataflow"],
+dw:["Data warehouse","Consultas analíticas sobre grandes volumes","Redshift","Synapse / Fabric","BigQuery"],
+bi:["Dashboard BI","Mostra os indicadores para o negócio","QuickSight","Power BI","Looker"],
+auth:["Identidade (login)","Cadastro, login e emissão de tokens dos usuários","Cognito","Entra External ID","Identity Platform"],
+mon:["Monitoramento","Coleta métricas, logs e dispara alertas","CloudWatch","Azure Monitor","Cloud Monitoring"],
+secrets:["Cofre de segredos","Guarda senhas e chaves de API com segurança","Secrets Manager","Key Vault","Secret Manager"],
+llm:["Modelo de IA (LLM)","Gera respostas em linguagem natural","Bedrock","Azure AI Foundry","Vertex AI"],
+vector:["Banco vetorial","Busca trechos por similaridade de significado","OpenSearch / pgvector","Azure AI Search","Vertex AI Vector Search"],
+email:["Envio de e-mail","Dispara e-mails transacionais","SES","Communication Services","SendGrid (parceiro)"],
+cron:["Agendador","Dispara tarefas em horários definidos","EventBridge Scheduler","Logic Apps (recorrência)","Cloud Scheduler"],
+replica:["Réplica de leitura","Cópia do banco que alivia as consultas de leitura","RDS Read Replica","Read replica","Cloud SQL read replica"],
+push:["Notificações push","Envia alertas para o celular","SNS Mobile Push","Notification Hubs","Firebase Cloud Messaging"],
+graph:["Banco de grafos","Guarda e percorre relações entre entidades","Neptune","Cosmos DB (Gremlin)","Spanner Graph"],
+backup:["Backup gerenciado","Cópias automáticas com política de retenção","AWS Backup","Azure Backup","Backup and DR"],
+search:["Motor de busca","Busca textual rápida, com relevância e filtros","OpenSearch","Azure AI Search","Vertex AI Search"],
+nat:["NAT Gateway","Dá saída à internet para recursos em rede privada","NAT Gateway","NAT Gateway","Cloud NAT"],
+vpn:["VPN / link dedicado","Conecta a rede da empresa à nuvem com segurança","Site-to-Site VPN / Direct Connect","VPN Gateway / ExpressRoute","Cloud VPN / Interconnect"],
+iot:["Hub IoT","Conecta e recebe mensagens de milhares de dispositivos","IoT Core","IoT Hub","Pub/Sub + broker MQTT"],
+tsdb:["Banco de séries temporais","Guarda medições ao longo do tempo","Timestream","Azure Data Explorer","Bigtable"],
+wf:["Orquestrador de workflow","Coordena etapas com estado, retentativas e compensação","Step Functions","Durable Functions / Logic Apps","Workflows"],
+ws:["API WebSocket","Mantém conexões abertas para mensagens em tempo real","API Gateway (WebSocket)","Web PubSub","Cloud Run (WebSockets)"],
+batch:["Processamento em lote","Executa jobs longos e pesados sob demanda","AWS Batch","Azure Batch","Batch"],
+mlm:["Endpoint de modelo de ML","Serve previsões de um modelo treinado","SageMaker endpoint","Azure ML online endpoint","Vertex AI endpoint"]
+};
+const N=(id,x,y,a,sub)=>a[0]==='='?{id,x,y,fix:a.slice(1),sub}:{id,x,y,ok:a.split('|'),sub};
+const SC=[
+{t:"Site estático com API serverless",d:"Um site institucional rápido no mundo todo, com um formulário de contato que grava os dados sem nenhum servidor ligado.",cols:5,rows:3,
+ n:[N('u',0,1,'=Usuário'),N('a',1,0,'dns'),N('b',2,1,'cdn'),N('c',3,0,'obj','HTML, CSS, imagens'),N('d',3,2,'apigw'),N('e',4,2,'fn'),N('f',4,1,'nosql','contatos')],
+ e:['u-a','u-b','b-c','b-d','d-e','e-f'],
+ w:"A CDN serve os arquivos estáticos do object storage com cache na borda, e só as chamadas de API seguem para o gateway. A função roda apenas quando alguém envia o formulário, então o custo é praticamente zero com pouco tráfego."},
+{t:"E-commerce clássico",d:"Uma loja virtual com picos na Black Friday: páginas rápidas, carrinho sempre disponível e confirmação de pedido sem travar o checkout.",cols:5,rows:3,
+ n:[N('u',0,1,'=Cliente'),N('a',1,1,'cdn'),N('b',2,1,'lb'),N('c',3,1,'vm|k8s','aplicação'),N('d',3,0,'cache','sessões e catálogo'),N('e',4,1,'sql','pedidos'),N('f',4,2,'replica'),N('g',2,2,'queue','pedidos a confirmar')],
+ e:['u-a','a-b','b-c','c-d','c-e','e-f','c-g'],
+ w:"O load balancer espalha os acessos entre instâncias que escalam sozinhas. O cache tira carga do banco, a réplica atende relatórios e leituras pesadas, e a fila permite confirmar pedidos de forma assíncrona: o checkout responde na hora mesmo num pico."},
+{t:"Upload e miniaturas de imagens",d:"Usuários enviam fotos em alta resolução e o app precisa gerar miniaturas automaticamente e guardar os dados de cada foto.",cols:5,rows:3,
+ n:[N('u',0,1,'=App'),N('a',1,1,'apigw'),N('b',2,1,'fn','gera URL de upload'),N('c',3,1,'obj','fotos originais'),N('d',4,1,'fn','redimensiona'),N('e',4,0,'obj','miniaturas'),N('f',4,2,'nosql','metadados'),N('g',3,0,'cdn')],
+ e:['u-a','a-b','b-c','c-d','d-e','d-f','e-g'],
+ w:"A primeira função só gera uma URL assinada: o arquivo pesado vai direto para o storage, sem passar pela API. Quando o objeto chega, um evento dispara a segunda função, que cria as miniaturas e registra os metadados. A CDN entrega as miniaturas com cache."},
+{t:"Pipeline de analytics",d:"Milhares de sensores e apps mandam eventos por segundo, e a diretoria quer um painel atualizado com os indicadores do dia.",cols:4,rows:3,
+ n:[N('u',0,1,'=Apps e sensores'),N('a',1,1,'stream'),N('b',2,1,'etl'),N('c',2,0,'obj','data lake'),N('d',3,1,'dw'),N('e',3,2,'bi')],
+ e:['u-a','a-b','b-c','b-d','d-e'],
+ w:"O streaming absorve o volume de eventos sem perder ordem. O ETL limpa os dados, guarda a versão bruta no data lake (barato, para reprocessar depois) e carrega a versão tratada no data warehouse, de onde o BI lê os indicadores."},
+{t:"Microsserviços orientados a eventos",d:"Quando um pedido é criado, o estoque precisa ser baixado e o cliente precisa receber um e-mail, sem que o serviço de pedidos conheça os outros.",cols:5,rows:3,
+ n:[N('u',0,1,'=Cliente'),N('a',1,1,'apigw|lb'),N('b',2,1,'k8s|fn','serviço de pedidos'),N('c',2,2,'sql','pedidos'),N('d',3,1,'topic|stream','PedidoCriado'),N('f',4,0,'fn|k8s','envia e-mail'),N('g',4,2,'k8s|fn','serviço de estoque')],
+ e:['u-a','a-b','b-c','b-d','d-f','d-g'],
+ w:"O serviço de pedidos só publica o evento PedidoCriado no tópico. Cada assinante reage por conta própria: dá para adicionar um novo consumidor (antifraude, por exemplo) sem mexer no serviço de pedidos. Esse é o desacoplamento do pub/sub."},
+{t:"Chatbot com RAG",d:"Um assistente interno que responde dúvidas usando os manuais e PDFs da empresa, sem inventar respostas.",cols:5,rows:3,
+ n:[N('u',0,1,'=Funcionário'),N('a',1,1,'apigw'),N('b',2,1,'fn|k8s','orquestra a conversa'),N('c',3,0,'llm'),N('d',3,2,'vector'),N('e',4,1,'obj','PDFs e manuais'),N('f',4,2,'etl|fn','gera embeddings'),N('g',2,0,'secrets','chave da API')],
+ e:['u-a','a-b','b-c','b-d','e-f','f-d','b-g'],
+ w:"Os documentos são quebrados em trechos e transformados em embeddings no banco vetorial. A cada pergunta, o orquestrador busca os trechos mais parecidos e manda junto para o modelo, que responde com base neles. As chaves ficam no cofre, nunca no código."},
+{t:"Relatório diário automático",d:"Todo dia às 7h o time comercial recebe por e-mail um CSV com as vendas do dia anterior.",cols:4,rows:3,
+ n:[N('a',0,1,'cron'),N('b',1,1,'fn'),N('c',2,0,'replica|sql|dw','vendas de ontem'),N('d',2,2,'obj','arquivo CSV'),N('e',3,1,'email'),N('f',1,2,'mon','falhas e alertas')],
+ e:['a-b','b-c','b-d','b-e','b-f'],
+ w:"O agendador dispara a função no horário certo. Ela consulta uma réplica de leitura (para não pesar no banco de produção), salva o CSV no storage e envia o e-mail com o link. O monitoramento avisa se o job falhar, porque job silencioso que quebra é o pior tipo de bug."},
+{t:"App mobile com login e push",d:"Um app de delivery: o usuário faz login, vê o cardápio rapidinho e recebe notificação quando o pedido sai.",cols:5,rows:3,
+ n:[N('u',0,1,'=App mobile'),N('a',1,0,'auth'),N('b',2,1,'apigw'),N('c',3,1,'k8s|fn|vm','backend'),N('d',4,0,'nosql','pedidos'),N('e',4,2,'cache','cardápio'),N('f',3,2,'push')],
+ e:['u-a','u-b','b-a','b-c','c-d','c-e','c-f'],
+ w:"O serviço de identidade cuida do login e emite tokens, que o API Gateway valida antes de qualquer chamada chegar ao backend. O cardápio, que muda pouco, fica em cache; os pedidos ficam num banco que escala sozinho; e o push avisa o cliente sem o app ficar consultando."},
+{t:"Chat em tempo real",d:"Um chat com milhares de pessoas conectadas ao mesmo tempo, mostrando quem está online e guardando o histórico das conversas.",cols:4,rows:3,
+ n:[N('u',0,1,'=Usuários do chat'),N('a',1,0,'auth'),N('b',1,1,'ws'),N('c',2,1,'fn|k8s','processa mensagens'),N('d',3,0,'cache','quem está online'),N('e',3,2,'nosql','histórico')],
+ e:['u-a','u-b','b-c','c-d','c-e'],
+ w:"A conexão WebSocket fica aberta e o servidor empurra as mensagens na hora, sem o app ficar perguntando. A presença (quem está online) muda o tempo todo e cabe bem no cache; o histórico vai para um banco que escala por conversa."},
+{t:"Sensores IoT numa fábrica",d:"Centenas de máquinas mandam temperatura e vibração a cada segundo. É preciso avisar o técnico quando algo sai do normal e mostrar um painel.",cols:4,rows:3,
+ n:[N('u',0,1,'=Sensores'),N('a',1,1,'iot'),N('b',2,1,'stream'),N('c',3,0,'fn|k8s','detecta anomalias'),N('d',3,2,'tsdb','medições'),N('e',2,2,'bi','painel da fábrica'),N('f',2,0,'push|email','avisa o técnico')],
+ e:['u-a','a-b','b-c','b-d','d-e','c-f'],
+ w:"O hub IoT autentica cada dispositivo e recebe as mensagens; o streaming distribui o fluxo para quem precisa. As medições vão para um banco de séries temporais, feito para consultas por intervalo de tempo, e uma função avalia cada leitura para disparar alertas."},
+{t:"Checkout com orquestração",d:"Um pedido passa por pagamento, reserva de estoque e confirmação por e-mail. Se o estoque falhar, o pagamento precisa ser estornado.",cols:4,rows:3,
+ n:[N('u',0,1,'=Cliente'),N('a',1,1,'apigw'),N('b',2,1,'wf','coordena o pedido'),N('c',3,0,'fn|k8s','cobra o pagamento'),N('d',3,1,'fn|k8s','reserva o estoque'),N('e',3,2,'email'),N('f',2,2,'sql|nosql','status do pedido')],
+ e:['u-a','a-b','b-c','b-d','b-e','b-f'],
+ w:"O orquestrador executa cada etapa, guarda o estado, retenta o que falhar e dispara a compensação (o estorno) se uma etapa não puder ser concluída. É a saga coordenada, sem lógica espalhada entre os serviços."},
+{t:"Busca de produtos",d:"Um catálogo com 2 milhões de produtos precisa de busca rápida que tolere erros de digitação, sempre atualizada com o cadastro.",cols:5,rows:3,
+ n:[N('u',0,1,'=Cliente'),N('a',1,1,'cdn'),N('b',2,1,'apigw'),N('c',3,1,'k8s|fn','API do catálogo'),N('d',3,0,'sql','cadastro de produtos'),N('f',4,0,'stream|fn|etl','sincroniza mudanças'),N('e',4,1,'search','índice de busca')],
+ e:['u-a','a-b','b-c','c-d','d-f','f-e','c-e'],
+ w:"O banco relacional continua como fonte da verdade do cadastro; cada mudança é propagada para o motor de busca, que é feito para texto livre, relevância e filtros. A API consulta o índice para buscar e o banco para detalhes."},
+{t:"Nuvem híbrida",d:"A empresa vai migrar aos poucos: o data center continua ativo, e a nova aplicação na nuvem precisa conversar com ele de forma privada.",cols:4,rows:3,
+ n:[N('u',0,1,'=Data center da empresa'),N('a',1,1,'vpn'),N('b',2,1,'vm|k8s','nova aplicação'),N('c',3,1,'sql'),N('d',2,0,'nat','baixa atualizações'),N('e',3,0,'obj','arquivos migrados'),N('f',2,2,'mon')],
+ e:['u-a','a-b','b-c','b-d','b-e','b-f'],
+ w:"A VPN (ou link dedicado) estende a rede da empresa até a nuvem sem expor nada na internet. A aplicação fica em subnets privadas e usa o NAT só para sair, por exemplo para baixar atualizações."},
+{t:"Vídeo sob demanda",d:"Criadores enviam vídeos em alta resolução, e os espectadores assistem em qualquer aparelho, com a qualidade ajustada à conexão.",cols:5,rows:3,
+ n:[N('u',0,1,'=Espectadores'),N('a',1,1,'cdn'),N('b',2,1,'obj','vídeos convertidos'),N('c',3,1,'batch|k8s','converte as resoluções'),N('d',4,1,'obj','vídeos originais'),N('x',4,2,'=Criadores'),N('f',3,0,'queue','fila de conversão'),N('g',2,0,'nosql','catálogo')],
+ e:['u-a','a-b','c-b','x-d','d-f','f-c','c-g'],
+ w:"Cada upload vira uma tarefa na fila; jobs em lote convertem o vídeo em várias resoluções, que ficam no storage e são entregues pela CDN. O catálogo guarda título, duração e o estado de cada vídeo."},
+{t:"Recuperação de desastres entre regiões",d:"Se a região principal cair, o sistema precisa voltar a funcionar na região reserva em poucos minutos, perdendo o mínimo de dados.",cols:5,rows:3,
+ n:[N('u',0,1,'=Usuários'),N('a',1,1,'dns','failover'),N('b',2,0,'vm|k8s','app na região principal'),N('c',3,0,'sql','banco principal'),N('d',2,2,'vm|k8s','app na região reserva'),N('e',3,2,'replica|sql','réplica entre regiões'),N('f',4,1,'backup','cópias diárias')],
+ e:['u-a','a-b','a-d','b-c','c-e','c-f','d-e'],
+ w:"O DNS com health check manda os usuários para a região reserva quando a principal falha. A réplica entre regiões mantém o RPO baixo; os backups protegem contra erros lógicos, como dados apagados por engano, que a réplica copiaria."},
+{t:"Rede social com feed",d:"Cada post precisa aparecer rápido no feed de todos os seguidores, mesmo para contas com milhões de pessoas.",cols:5,rows:3,
+ n:[N('u',0,1,'=Usuários'),N('a',1,1,'apigw'),N('b',2,1,'k8s|fn','serviço de posts'),N('c',2,2,'nosql','posts'),N('e',3,1,'topic|stream','NovoPost'),N('f',4,1,'fn|k8s','monta os feeds'),N('d',3,0,'graph','quem segue quem'),N('g',4,2,'cache','feeds prontos')],
+ e:['u-a','a-b','b-c','b-e','e-f','f-d','f-g'],
+ w:"Publicar só grava o post e emite o evento. De forma assíncrona, o montador consulta o grafo de seguidores e escreve o post nos feeds já prontos em cache, então abrir o app é só uma leitura rápida."},
+{t:"App bancário com auditoria",d:"Transferências precisam de proteção contra ataques, segredos bem guardados e uma trilha de auditoria que ninguém consiga alterar.",cols:5,rows:3,
+ n:[N('u',0,1,'=Clientes do app'),N('a',1,1,'waf'),N('b',2,1,'apigw'),N('g',2,0,'auth'),N('c',3,1,'k8s|vm','transferências'),N('d',4,1,'sql','contas'),N('e',3,0,'secrets','chaves e certificados'),N('f',4,2,'obj','trilha de auditoria imutável')],
+ e:['u-a','a-b','b-g','b-c','c-d','c-e','d-f'],
+ w:"O WAF filtra ataques antes de tudo, a identidade valida o cliente e o gateway aplica limites. Segredos ficam no cofre e a trilha de auditoria vai para um storage com bloqueio contra alteração (WORM), exigido em ambientes regulados."},
+{t:"Portal de notícias",d:"Num grande acontecimento, o acesso multiplica por 50 em minutos. As matérias e fotos precisam continuar abrindo rápido.",cols:5,rows:3,
+ n:[N('u',0,1,'=Leitores'),N('a',1,0,'dns'),N('b',1,1,'cdn'),N('c',2,1,'lb'),N('d',3,1,'vm|k8s','monta as páginas'),N('e',4,0,'cache','páginas prontas'),N('f',4,2,'sql','matérias'),N('g',2,2,'obj','fotos')],
+ e:['u-a','u-b','b-c','c-d','d-e','d-f','b-g'],
+ w:"A CDN absorve a maior parte do pico servindo páginas e fotos do cache da borda. O que chega à origem passa pelo balanceador, por instâncias que escalam e por um cache de páginas antes de tocar no banco."},
+{t:"ETL noturno de vendas",d:"Toda madrugada, as vendas do dia precisam ser limpas, guardadas no data lake e carregadas no warehouse antes das 8h.",cols:4,rows:3,
+ n:[N('a',0,1,'cron'),N('b',1,1,'wf','coordena as etapas'),N('c',2,1,'etl','transforma'),N('d',2,0,'replica|sql','vendas de ontem'),N('e',3,1,'obj','data lake'),N('f',3,2,'dw'),N('g',2,2,'bi')],
+ e:['a-b','b-c','d-c','c-e','e-f','f-g'],
+ w:"O agendador dispara o workflow, que garante a ordem das etapas e retenta as que falharem. A leitura vem de uma réplica para não pesar na produção, o dado limpo fica no lake e o warehouse alimenta o BI da manhã."},
+{t:"API pública com planos pagos",d:"Desenvolvedores usam sua API com chaves próprias; cada plano tem limite de chamadas, e o uso de cada um vira fatura no fim do mês.",cols:5,rows:3,
+ n:[N('u',0,1,'=Desenvolvedores'),N('a',1,1,'waf'),N('b',2,1,'apigw','cotas por plano'),N('c',2,0,'auth','chaves e tokens'),N('d',3,1,'fn|k8s'),N('e',4,1,'nosql','dados dos clientes'),N('g',3,2,'queue|stream|topic','eventos de uso'),N('h',4,2,'fn|k8s','calcula a fatura')],
+ e:['u-a','a-b','b-c','b-d','d-e','d-g','g-h'],
+ w:"O gateway aplica as cotas de cada plano e a identidade valida as chaves. Cada chamada gera um evento de uso que é processado fora do caminho da requisição, então a medição para cobrança não deixa a API mais lenta."},
+{t:"Recomendações com machine learning",d:"A loja quer mostrar 'você também pode gostar' em menos de 50 ms, usando o histórico de cliques para treinar o modelo toda semana.",cols:5,rows:3,
+ n:[N('u',0,1,'=Clientes'),N('a',1,1,'apigw'),N('b',2,1,'fn|k8s'),N('c',3,0,'cache','recomendações prontas'),N('d',3,1,'mlm'),N('e',2,2,'stream','cliques'),N('f',3,2,'obj','histórico'),N('g',4,2,'batch|etl','treina o modelo')],
+ e:['u-a','a-b','b-c','b-d','b-e','e-f','f-g','g-d'],
+ w:"As recomendações mais pedidas ficam em cache; as demais vêm do endpoint do modelo. Os cliques alimentam o histórico, e um job em lote treina a nova versão do modelo periodicamente."},
+{t:"Portal interno da empresa",d:"Funcionários acessam o portal de casa ou do escritório, com login único corporativo, e os documentos precisam de backup.",cols:5,rows:3,
+ n:[N('u',0,1,'=Funcionários'),N('a',1,1,'vpn','acesso remoto'),N('b',2,1,'lb','interno'),N('e',2,0,'auth','login único (SSO)'),N('c',3,1,'vm|k8s','portal'),N('d',4,1,'sql'),N('f',4,0,'obj','documentos'),N('g',4,2,'backup')],
+ e:['u-a','a-b','b-c','c-e','c-d','c-f','d-g'],
+ w:"O portal não fica exposto na internet: o acesso remoto chega pela VPN a um balanceador interno. O login único reaproveita a identidade corporativa, e o backup gerenciado aplica retenção ao banco."},
+{t:"Encurtador de links",d:"Milhões de redirecionamentos por dia, cada um em poucos milissegundos, com estatísticas de cliques para quem criou o link.",cols:5,rows:3,
+ n:[N('u',0,1,'=Visitantes'),N('a',1,1,'cdn','cacheia redirecionamentos'),N('b',2,1,'apigw'),N('c',3,1,'fn','cria e resolve links'),N('d',4,1,'nosql','código → URL'),N('e',4,0,'cache','links populares'),N('f',3,2,'stream','cliques'),N('g',4,2,'dw','estatísticas')],
+ e:['u-a','a-b','b-c','c-d','c-e','c-f','f-g'],
+ w:"Resolver um link é uma busca por chave, ideal para NoSQL com cache na frente. Os cliques viram eventos processados à parte e analisados no warehouse, sem atrasar o redirecionamento."},
+{t:"Webhooks de pagamento confiáveis",d:"O gateway de pagamento avisa por webhook quando um pagamento é aprovado. Nenhum aviso pode se perder, mesmo em picos.",cols:5,rows:3,
+ n:[N('u',0,1,'=Gateway de pagamento'),N('a',1,1,'apigw','recebe os webhooks'),N('b',2,1,'queue','absorve picos'),N('c',3,1,'fn|k8s','processa'),N('d',4,1,'sql','pedidos'),N('e',2,2,'queue','DLQ'),N('f',3,2,'mon','alarme da DLQ'),N('g',4,0,'topic','PagamentoAprovado')],
+ e:['u-a','a-b','b-c','c-d','b-e','e-f','c-g'],
+ w:"Receber, enfileirar e responder 200 na hora evita timeouts do gateway. O processamento é idempotente; o que falha repetidamente vai para a DLQ, com alarme, e o evento PagamentoAprovado avisa os demais serviços."}
+];
+let AR,arSel=null,arPiece=null;
+const arch={
+  setup(seed){const ord=shuffle(SC.map((_,i)=>i),rng(424242));const sc=SC[ord[(dayNum(day)-1+SC.length*100)%SC.length]];
+    const sl=sc.n.filter(x=>x.ok),inst=sl.map(x=>x.ok[0]),need=inst.concat([...new Set(sl.flatMap(x=>x.ok.slice(1)))].filter(k=>!inst.includes(k)));
+    const others=shuffle(Object.keys(PC).filter(k=>!sc.n.some(x=>x.ok&&x.ok.includes(k))),rng(seed^0xa5a5));
+    AR={sc,tray:shuffle(need.concat(others.slice(0,4)),rng(seed^0x5a5a))};arSel=null;arPiece=null;},
+  slots(){return AR.sc.n.filter(x=>x.ok)},
+  build(){const sc=AR.sc,a=$('arch'),A=S.ar;
+    $('ardesc').textContent=sc.t+'. '+sc.d;
+    a.style.setProperty('--cols',sc.cols);a.style.setProperty('--rows',sc.rows);
+    const pos=n=>[(n.x+.5)/sc.cols*100,(n.y+.5)/sc.rows*100],by=id=>sc.n.find(n=>n.id===id);
+    let h='<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">'+sc.e.map(e=>{const [p,q]=e.split('-').map(by),[x1,y1]=pos(p),[x2,y2]=pos(q);return '<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" vector-effect="non-scaling-stroke"/>'}).join('')+'</svg>';
+    h+=sc.n.map(n=>{const [x,y]=pos(n),st='left:'+x+'%;top:'+y+'%';
+      if(n.fix)return '<div class="nd fix" style="'+st+'">'+esc(n.fix)+(n.sub?'<small>'+esc(n.sub)+'</small>':'')+'</div>';
+      const got=A.done[n.id];
+      if(got)return '<div class="nd ok" style="'+st+'">'+esc(PC[got][0])+(n.sub?'<small>'+esc(n.sub)+'</small>':'')+'</div>';
+      if(A.over)return '<div class="nd rev" style="'+st+'">'+esc(PC[n.ok[0]][0])+(n.sub?'<small>'+esc(n.sub)+'</small>':'')+'</div>';
+      return '<button class="nd'+(arSel===n.id?' sel':'')+'" data-id="'+n.id+'" style="'+st+'" aria-label="Peça faltando'+(n.sub?': '+esc(n.sub):'')+'"><span class="q">?</span>'+(n.sub?'<small>'+esc(n.sub)+'</small>':'')+'</button>'}).join('');
+    a.innerHTML=h;
+    $('arlives').innerHTML=hearts(3-A.err,3);
+    const tried=arSel?(A.tried[arSel]||[]):[];
+    $('tray').innerHTML=A.over?'':AR.tray.map((k,i)=>{const u=A.used.includes(i),t=tried.includes(k);return '<button class="chip'+(arPiece===i?' sel':'')+(u?' used':'')+(t&&!u?' tried':'')+'" data-i="'+i+'"'+(u||t?' disabled':'')+(u?' aria-label="'+esc(PC[k][0])+', já usada"':'')+'>'+esc(PC[k][0])+'</button>'}).join('');
+    const total=this.slots().length,ok=Object.keys(A.done).length;
+    let bar;
+    if(A.over)bar='<span>'+(ok===total?'Arquitetura completa!':'Fim de jogo.')+' '+ok+'/'+total+' peças · '+A.err+' erro'+(A.err===1?'':'s')+(A.hints.length?' · '+A.hints.length+' dica'+(A.hints.length>1?'s':''):'')+'</span>';
+    else if(arSel){const n=by(arSel);bar='<span>'+(A.hints.includes(arSel)?'<span class="hint">Pista: '+esc(PC[n.ok[0]][1])+'</span>':'Escolha a peça para esta casa'+(n.sub?' ('+esc(n.sub)+')':''))+'</span>'+(A.hints.includes(arSel)?'':'<button class="btn ghost" id="arhint">Ver dica</button>')}
+    else bar='<span>Arraste uma peça até a casa <b>?</b>, ou toque na casa e depois na peça. '+ok+'/'+total+' peças.</span>';
+    $('arbar').innerHTML=bar;
+    const end=$('arend');end.hidden=!A.over;
+    if(A.over){const used=[...new Set(this.slots().map(n=>A.done[n.id]||n.ok[0]))];
+      end.innerHTML='<h3>Por que essa arquitetura funciona</h3><p style="max-width:70ch">'+esc(sc.w)+'</p><h3 style="margin-top:18px">Como fica em cada nuvem</h3><table class="stack"><thead><tr><th>Peça</th><th>AWS</th><th>Azure</th><th>Google Cloud</th></tr></thead><tbody>'+
+      used.map(k=>'<tr><td>'+esc(PC[k][0])+'</td><td data-l="AWS">'+esc(PC[k][2])+'</td><td data-l="Azure">'+esc(PC[k][3])+'</td><td data-l="GCP">'+esc(PC[k][4])+'</td></tr>').join('')+'</tbody></table>'}
+  },
+  tryPlace(){if(!arSel||arPiece===null)return;const A=S.ar,n=AR.sc.n.find(x=>x.id===arSel),pi=arPiece,k=AR.tray[pi],id=arSel;
+    if(n.ok.includes(k)){A.done[id]=k;A.used.push(pi);arSel=null;toast('Isso! '+PC[k][0]+' encaixa.')}
+    else{A.err++;(A.tried[id]=A.tried[id]||[]).push(k);toast(PC[k][0]+' não é a peça dessa casa');setTimeout(()=>{const b=document.querySelector('.nd[data-id="'+id+'"]');if(b){b.classList.add('shake');setTimeout(()=>b.classList.remove('shake'),400)}},20)}
+    arPiece=null;
+    if(A.err>=3||this.slots().every(x=>A.done[x.id])){A.over=true;arSel=null}
+    save();this.build();home()}
+};
+$('arch').addEventListener('click',e=>{const b=e.target.closest('.nd[data-id]');if(!b||S.ar.over)return;arSel=arSel===b.dataset.id?null:b.dataset.id;arch.build();arch.tryPlace()});
+let drag=null,noClick=false;
+$('tray').addEventListener('pointerdown',e=>{const b=e.target.closest('.chip:not([disabled])');if(!b||S.ar.over||e.button>0)return;drag={i:+b.dataset.i,x:e.clientX,y:e.clientY,el:null,src:b,tgt:null}});
+window.addEventListener('pointermove',e=>{if(!drag)return;
+  if(!drag.el){if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<7)return;
+    drag.el=drag.src.cloneNode(true);drag.el.className='chip ghost';document.body.appendChild(drag.el);drag.src.classList.add('dragging')}
+  e.preventDefault();drag.el.style.left=e.clientX+'px';drag.el.style.top=e.clientY+'px';
+  const t=document.elementFromPoint(e.clientX,e.clientY),nd=t&&t.closest('.nd[data-id]');
+  if(drag.tgt&&drag.tgt!==nd)drag.tgt.classList.remove('drop');if(nd)nd.classList.add('drop');drag.tgt=nd},{passive:false});
+const endDrag=e=>{if(!drag)return;const d=drag;drag=null;if(!d.el)return;
+  noClick=true;setTimeout(()=>noClick=false,0);d.el.remove();d.src.classList.remove('dragging');if(d.tgt)d.tgt.classList.remove('drop');
+  if(e.type==='pointerup'&&d.tgt){arSel=d.tgt.dataset.id;arPiece=d.i;arch.tryPlace()}};
+window.addEventListener('pointerup',endDrag);window.addEventListener('pointercancel',endDrag);
+$('tray').addEventListener('click',e=>{if(noClick)return;const b=e.target.closest('.chip');if(!b)return;arPiece=+b.dataset.i;if(!arSel){arch.build();toast('Agora toque na casa do diagrama');return}arch.tryPlace()});
+$('arbar').addEventListener('click',e=>{if(e.target.id==='arhint'&&arSel){S.ar.hints.push(arSel);save();arch.build()}});
+
+
+/* QUIZ */
+const QB={
+f:[
+["net", "Você vai publicar um site estático (HTML, CSS e JS) acessado no mundo todo. Qual é a opção mais simples e barata?", ["Object storage servido por uma CDN", "Uma VM grande ligada 24h numa única região", "Um cluster Kubernetes com 3 nós", "Um banco relacional servindo os arquivos"], "Arquivos estáticos não precisam de servidor: o storage guarda e a CDN entrega com cache perto de cada usuário, pagando só pelo uso.", "P"],
+["net", "Usuários no Brasil reclamam de lentidão num site hospedado nos EUA, com conteúdo quase todo estático. Primeira medida?", ["Colocar uma CDN na frente do site para servir o conteúdo", "Dobrar a CPU e a memória do servidor nos EUA", "Migrar o banco de dados para uma instância maior", "Aumentar o timeout do load balancer para 60 segundos"], "O problema é a distância (latência de rede). A CDN serve o conteúdo de pontos de presença próximos aos usuários.", "P"],
+["net", "Os clientes acessam www.sualoja.com.br. Qual serviço transforma esse nome no endereço IP do seu sistema?", ["DNS", "Load Balancer", "WAF", "Object storage"], "O DNS é a 'lista telefônica' da internet: resolve nomes de domínio em endereços IP.", "P"],
+["net", "O banco de dados não deve ser acessível pela internet. Onde ele deve ficar?", ["Numa subnet privada, acessível só pela aplicação", "Numa subnet pública, protegido apenas por uma senha forte", "Fora da rede virtual, com endpoint público para facilitar a conexão", "Na mesma VM da aplicação, com a porta liberada para a internet"], "Recursos internos ficam em subnets privadas; só o que precisa receber tráfego externo (como o load balancer) fica exposto.", "S"],
+["db", "Precisa guardar o carrinho de compras de milhões de usuários, sempre acessado pelo ID do usuário. Qual banco combina?", ["Um banco NoSQL chave-valor, com o ID como chave", "Um data warehouse colunar, otimizado para análises", "Arquivos JSON no object storage, um por usuário", "Um data lake particionado por data de criação"], "Acesso por chave em altíssima escala é exatamente o caso de uso de bancos chave-valor como DynamoDB e Cosmos DB.", "P"],
+["db", "Um sistema financeiro transfere dinheiro entre contas e não pode deixar saldo inconsistente. Qual banco escolher?", ["Um banco relacional com transações ACID", "Um cache em memória com persistência em disco", "Um banco NoSQL de documentos sem suporte a transações", "Um data lake com arquivos Parquet gerados por dia"], "Transações ACID garantem que débito e crédito acontecem juntos ou não acontecem, mesmo com falhas.", "P"],
+["db", "Seu time não quer mais cuidar de instalação, patches e backups do banco. Qual opção?", ["Usar um banco gerenciado (RDS, Cloud SQL, Azure SQL…)", "Instalar o banco numa VM e automatizar os backups com scripts", "Rodar o banco em containers no Kubernetes, mantido pelo time", "Usar uma réplica de leitura no lugar do banco principal"], "No banco gerenciado o provedor cuida de patches, backups automáticos e alta disponibilidade; o time foca nos dados.", "P"],
+["db", "Você vai rodar uma migração arriscada que altera tabelas importantes. O que fazer antes?", ["Tirar um snapshot do banco para poder voltar atrás", "Desligar os logs do banco para a migração rodar mais rápido", "Remover os índices antes e recriá-los só se der problema", "Rodar direto em produção, já que foi testada no notebook"], "O snapshot permite voltar ao estado anterior se a migração der errado.", "P"],
+["cost", "O ambiente de desenvolvimento fica ligado à noite e nos fins de semana sem ninguém usar. O que fazer?", ["Agendar o desligamento fora do horário de trabalho", "Trocar as instâncias por modelos maiores para terminar tudo mais rápido", "Comprar instâncias reservadas por 3 anos para esse ambiente", "Mover o ambiente para outra região com preço parecido"], "Desligar ambientes ociosos pode cortar mais da metade do custo deles, já que a semana tem 168 horas e o expediente cerca de 50.", "C"],
+["cost", "Como evitar sustos com a fatura da nuvem no fim do mês?", ["Configurar alertas de orçamento (budgets) com limites", "Revisar a fatura detalhada uma vez por ano, no fechamento", "Pedir ao provedor um desconto quando a conta vier alta", "Distribuir os recursos em várias contas para diluir o valor"], "Alertas de orçamento avisam quando o gasto real ou previsto passa de um limite, enquanto ainda dá para agir.", "C"],
+["cost", "Você quer saber quanto cada time ou produto gasta na nuvem. O que fazer?", ["Aplicar tags de custo (time, produto, ambiente) nos recursos", "Dividir a conta total igualmente entre todos os times", "Estimar o gasto pelo número de pessoas de cada time", "Criar uma planilha onde cada time informa o próprio gasto"], "Com tags, os relatórios de custo separam o gasto por time, produto ou ambiente automaticamente.", "C"],
+["cost", "O que significa o modelo 'pague pelo uso' da nuvem?", ["Você paga conforme os recursos que realmente consome", "Você paga um valor fixo anual, usando ou não os recursos", "Tudo é gratuito até atingir 1 milhão de usuários ativos", "Você paga uma licença por funcionário que acessa o console"], "Na nuvem o custo acompanha o consumo; por isso desligar o que não usa e dimensionar certo faz diferença.", "C"],
+["msg", "O checkout está lento porque espera o envio do e-mail de confirmação. Como resolver?", ["Publicar a tarefa numa fila e enviar o e-mail de forma assíncrona", "Enviar o e-mail antes de processar o pagamento do cliente", "Aumentar o timeout do checkout para o e-mail ter tempo de sair", "Enviar o e-mail direto pelo navegador do cliente via JavaScript"], "A fila desacopla as etapas: o checkout responde na hora e um worker envia o e-mail logo depois, com retentativa se falhar.", "R"],
+["msg", "Um sistema gera tarefas mais rápido do que outro consegue processar. O que colocar entre eles?", ["Uma fila, para absorver os picos", "Uma chamada direta, sem intermediário", "Um timeout maior", "Um descarte das tarefas excedentes"], "A fila funciona como amortecedor: guarda o excesso e o consumidor processa no próprio ritmo, sem perder nada.", "R"],
+["msg", "O evento 'novo cadastro' precisa chegar ao serviço de e-mail e ao de analytics ao mesmo tempo. O que usar?", ["Um tópico pub/sub", "Uma fila única", "Um agendador", "Uma planilha compartilhada"], "No pub/sub cada assinante recebe sua própria cópia do evento; numa fila única, só um consumidor receberia cada mensagem.", "R"],
+["msg", "Uma rotina precisa rodar todos os dias às 2h da manhã. Qual a melhor forma?", ["Um agendador gerenciado disparando a tarefa (como um cron na nuvem)", "Um loop infinito numa VM que verifica a hora a cada segundo", "Uma fila que recebe uma mensagem por dia enviada por alguém do time", "Um alarme no celular de um desenvolvedor, que roda o script na mão"], "Agendadores gerenciados (EventBridge Scheduler, Cloud Scheduler, Logic Apps) disparam a tarefa sem servidor ligado esperando.", "R"],
+["sec", "A aplicação precisa da senha do banco de dados. Onde ela deve ficar?", ["Num cofre de segredos, lido pela aplicação em tempo de execução", "Fixa no código-fonte, num arquivo de configuração separado", "Num arquivo .env commitado no repositório privado do time", "Numa planilha compartilhada, com acesso restrito ao time de infra"], "Um cofre de segredos controla quem pode ler, registra acessos e permite rotacionar a senha sem novo deploy.", "S"],
+["sec", "O que significa o princípio do menor privilégio?", ["Cada identidade recebe só as permissões de que precisa", "Todos os desenvolvedores recebem permissão de administrador", "O time usa uma única conta compartilhada com senha forte", "Permissões são liberadas sob demanda e nunca são removidas"], "Limitar permissões reduz o estrago se uma credencial vazar ou um serviço for comprometido.", "S"],
+["sec", "Como proteger melhor o acesso de administradores ao console da nuvem?", ["Exigir MFA (autenticação em dois fatores)", "Trocar a senha do administrador uma vez por ano", "Compartilhar o login de admin só com os líderes técnicos", "Permitir o acesso ao console apenas no horário comercial"], "Com MFA, uma senha vazada sozinha não basta para entrar na conta.", "S"],
+["sec", "Um bucket vai guardar documentos de clientes. Qual configuração usar?", ["Bloquear acesso público e manter criptografia ativada", "Deixar público, mas com nomes de arquivo difíceis de adivinhar", "Desativar a criptografia para ganhar desempenho na leitura", "Liberar leitura pública e restringir só a escrita"], "Buckets expostos por engano estão entre as causas mais comuns de vazamento de dados na nuvem.", "S"],
+["res", "O banco de produção não pode ficar fora do ar se uma zona de disponibilidade cair. O que configurar?", ["Implantação multi-AZ com failover automático", "Backups automáticos diários guardados na mesma zona", "Uma instância maior, com mais CPU e memória", "Um disco maior com IOPS provisionado"], "Com multi-AZ existe uma réplica síncrona em outra zona, que assume automaticamente se a principal falhar.", "R"],
+["res", "Por que espalhar as instâncias da aplicação em mais de uma zona de disponibilidade?", ["Para o sistema continuar no ar se uma zona falhar", "Para reduzir o custo de transferência de dados entre elas", "Para facilitar a leitura e a centralização dos logs", "Porque o load balancer só funciona com várias zonas"], "Zonas são data centers isolados; distribuir instâncias evita que uma falha local derrube tudo.", "R"],
+["res", "Como ter certeza de que seus backups realmente funcionam?", ["Testando a restauração periodicamente", "Confiando que o provedor cuida disso", "Verificando se o arquivo de backup existe", "Perguntando ao time em reunião"], "Backup que nunca foi restaurado é só uma esperança. O teste também mede quanto tempo a recuperação leva.", "R"],
+["res", "O load balancer precisa parar de enviar tráfego para uma instância com defeito. Qual recurso faz isso?", ["Health check", "TTL do DNS", "Cache da CDN", "Tags de custo"], "O health check testa periodicamente cada instância e tira do rodízio as que não respondem bem.", "R"],
+["cmp", "Sua API tem picos no horário comercial e fica quase ociosa de madrugada. O que fazer?", ["Configurar auto scaling baseado em métrica de uso", "Deixar uma VM enorme ligada o tempo todo", "Adicionar servidores manualmente quando alguém reclamar", "Desligar o monitoramento à noite para economizar"], "Auto scaling acompanha a demanda: sobe instâncias no pico e remove de madrugada, equilibrando custo e desempenho.", "P"],
+["cmp", "Toda vez que um usuário envia uma foto (poucas dezenas por dia), é preciso gerar uma miniatura. Qual a melhor abordagem?", ["Uma função serverless disparada pelo evento de upload no storage", "Uma VM pequena ligada 24h verificando a pasta a cada segundo", "Um cluster Kubernetes dedicado com um pod sempre rodando", "Um job manual rodado uma vez por semana com todas as fotos"], "Para eventos esporádicos, a função roda só quando o arquivo chega e o custo com tráfego baixo é praticamente zero.", "P"],
+["cmp", "O que é um container?", ["A aplicação empacotada com suas dependências, rodando isolada", "Uma máquina física dedicada, alugada por hora", "Uma máquina virtual completa, com seu próprio kernel", "Um tipo de banco de dados feito para guardar aplicações"], "O container leva junto tudo que a aplicação precisa, então roda igual no notebook, no CI e em produção.", "P"],
+["cmp", "Você precisa rodar um sistema legado que exige um sistema operacional específico e acesso total à máquina. Onde rodar?", ["Numa máquina virtual", "Numa função serverless", "Numa CDN", "No object storage"], "A VM dá controle total do sistema operacional, ideal para software legado que não foi feito para containers ou serverless.", "P"],
+["ops", "Seu time cria a infraestrutura clicando no console e não consegue replicar o ambiente de produção para testes. O que adotar?", ["Infraestrutura como código (Terraform, CloudFormation, Bicep…)", "Documentar cada recurso com prints do console num wiki", "Recriar os recursos manualmente seguindo um checklist detalhado", "Usar uma única conta e um único ambiente para tudo"], "Com IaC a infraestrutura fica versionada e revisável, e ambientes idênticos são criados com um comando.", "O"],
+["ops", "Os desenvolvedores fazem deploy copiando arquivos via SSH, e os erros são frequentes. Qual é a melhoria?", ["Um pipeline de CI/CD com testes e deploy automatizados", "Fazer o deploy só de madrugada, com menos usuários online", "Exigir que apenas o gerente técnico faça os deploys", "Seguir um checklist impresso antes de cada cópia via SSH"], "O pipeline roda os mesmos passos e testes toda vez, tornando o deploy repetível e reversível.", "O"],
+["ops", "Como saber rápido quando sua API começa a devolver erros 500?", ["Alarme no monitoramento baseado na taxa de erros", "Revisar os logs da aplicação uma vez por semana", "Aguardar os chamados abertos pelos clientes no suporte", "Adicionar mais instâncias para os erros diminuírem"], "Alarmes sobre métricas de erro avisam o time em minutos, antes de virar incidente grande.", "O"],
+["ops", "Você tem 20 servidores e precisa achar um erro específico nos logs. O que ajuda?", ["Centralizar os logs num serviço de logs com busca", "Entrar por SSH em cada servidor e usar grep nos arquivos", "Aumentar o nível de log para debug em todos os servidores", "Reiniciar os servidores para limpar os logs antigos"], "Com logs centralizados você pesquisa todos os servidores de uma vez, e os logs sobrevivem mesmo se a instância for destruída.", "O"],
+["data", "Você precisa guardar arquivos por 7 anos por exigência legal e quase nunca vai lê-los. Qual opção é mais barata?", ["Uma classe de armazenamento de arquivamento (cold storage)", "Object storage na classe padrão, de acesso frequente", "Discos SSD de alta performance com snapshots diários", "Um banco relacional guardando os arquivos como BLOB"], "Classes de arquivamento custam uma fração do storage padrão; em troca, a leitura é mais lenta e cobrada, o que não importa aqui.", "P"],
+["data", "Seu app guarda milhões de fotos de usuários. Onde armazená-las de forma durável e barata?", ["Object storage", "Dentro do banco relacional, como BLOB", "No disco da VM da aplicação", "No cache em memória"], "Object storage é feito para arquivos: durabilidade altíssima, escala ilimitada e custo por GB baixo. No banco ficam só os metadados.", "P"],
+["data", "O time de negócio quer gráficos de vendas atualizados todo dia. Qual caminho?", ["Uma ferramenta de BI conectada ao data warehouse", "Uma planilha montada à mão e enviada por e-mail todo dia", "Consultas direto no banco de produção, conectadas ao Excel", "Um relatório gerado a partir dos logs da aplicação"], "O BI lê do warehouse, que é feito para análises, e atualiza os painéis sem esforço manual nem carga na produção.", "P"],
+["data", "Por que guardar os dados brutos num data lake antes de transformá-los?", ["Para poder reprocessar depois com novas regras", "Porque o data lake é mais rápido para transações", "Porque os dados brutos substituem o backup do banco", "Porque a transformação só aceita dados em CSV"], "Se a regra de negócio mudar ou um bug for encontrado na transformação, os dados originais continuam lá para refazer o processamento.", "P"],
+["arch", "Você tem várias APIs e quer autenticação, limite de requisições e rotas num ponto único. Qual serviço usar?", ["API Gateway", "DNS", "Object storage", "Data warehouse"], "O API Gateway é a porta de entrada: valida tokens, aplica rate limit e roteia para os serviços certos.", "P"],
+["arch", "Qual a diferença entre escalar vertical e horizontalmente?", ["Vertical aumenta a máquina; horizontal adiciona mais máquinas", "Vertical adiciona máquinas; horizontal aumenta a máquina", "São a mesma coisa: os dois nomes descrevem adicionar recursos", "Horizontal só se aplica a bancos; vertical, a servidores"], "Escalar verticalmente tem um teto (a maior máquina). O horizontal cresce quase sem limite, mas exige uma aplicação preparada para isso.", "P"],
+["arch", "Por que separar os ambientes de desenvolvimento, homologação e produção?", ["Para testar mudanças sem afetar os clientes reais", "Porque fica mais barato rodar três ambientes do que um", "Porque o provedor exige ao menos três ambientes por conta", "Para cada ambiente rodar numa região diferente da nuvem"], "Ambientes isolados permitem errar e testar sem risco para os usuários reais e os dados de produção.", "O"],
+["arch", "Gmail, Salesforce e Microsoft 365 são exemplos de qual modelo de serviço?", ["SaaS", "IaaS", "PaaS", "FaaS"], "No SaaS você usa o software pronto; o fornecedor cuida de toda a infraestrutura e da aplicação.", "O"],
+["net", "Uma aplicação web recebe muitos acessos e precisa dividir o tráfego entre 4 servidores iguais. Qual componente usar?", ["Um balanceador de carga na frente dos servidores", "Um DNS apontando só para o primeiro servidor", "Um único servidor maior no lugar dos quatro, com mais CPU", "Uma fila entre o navegador e os servidores"], "O balanceador distribui as requisições entre os servidores e para de enviar para os que falham.", "P"],
+["net", "Qual é a diferença entre uma subnet pública e uma privada?", ["A pública tem rota para a internet; a privada não recebe acesso direto de fora", "A pública é gratuita e a privada é cobrada por hora de uso", "A privada é mais rápida porque usa cabos dedicados e não tem limite de banda", "Só a subnet pública pode hospedar servidores de banco de dados"], "O que define uma subnet pública é ter rota para um internet gateway; recursos internos ficam nas privadas.", "S"],
+["net", "Seu site precisa funcionar com HTTPS. O que é necessário?", ["Um certificado TLS no balanceador ou na CDN", "Uma senha forte no servidor web", "Liberar a porta 80 para todo o tráfego", "Um banco de dados com criptografia em repouso"], "O certificado TLS permite criptografar a conexão entre o navegador e o seu ponto de entrada.", "S"],
+["db", "A aplicação lê o tempo todo os mesmos dados de configuração, que quase nunca mudam, e o banco está sobrecarregado. Primeira ideia?", ["Guardar esses dados num cache", "Trocar o banco por uma instância maior", "Duplicar a tabela de configuração", "Apagar os registros antigos do banco"], "Dados lidos com frequência e que mudam pouco são candidatos naturais a cache, tirando carga do banco.", "P"],
+["db", "Qual tipo de banco é mais indicado para relações como 'amigos de amigos' numa rede social?", ["Um banco de grafos", "Um data warehouse colunar", "Arquivos JSON no object storage", "Um cache chave-valor em memória"], "Bancos de grafos guardam as relações como cidadãs de primeira classe e percorrem conexões com eficiência.", "P"],
+["db", "O que permite um backup point-in-time (PITR)?", ["Restaurar o banco para qualquer momento dentro da retenção", "Ter uma cópia completa feita só no último dia de cada mês", "Manter uma réplica de leitura em outra zona", "Tirar um snapshot manual antes de cada deploy"], "Com PITR você volta ao segundo anterior a um erro, como um DELETE sem WHERE.", "R"],
+["cost", "Uma startup tem uso muito variável e imprevisível no primeiro ano. Qual modelo de compra faz mais sentido?", ["On-demand, enquanto aprende o padrão de uso", "Reservas de 3 anos pagas adiantado", "Comprar servidores físicos próprios", "Contrato fixo dimensionado pelo pico estimado"], "Compromissos de longo prazo só compensam quando o uso é estável e conhecido.", "C"],
+["cost", "Depois de apagar servidores de teste, ficaram discos e IPs reservados sem uso. O que acontece?", ["Continuam sendo cobrados até serem apagados", "São apagados automaticamente junto com os servidores", "Viram crédito para o mês seguinte", "Só são cobrados se alguém acessá-los"], "Recursos órfãos são uma fonte clássica de desperdício; revise e apague periodicamente.", "C"],
+["cost", "Qual prática evita pagar por servidores maiores do que o necessário?", ["Acompanhar o uso real e ajustar o tamanho", "Sempre escolher o maior tipo disponível", "Dobrar a capacidade a cada trimestre", "Escolher sempre o tipo de instância com o nome mais recente"], "Rightsizing usa métricas de CPU e memória para escolher o tamanho certo.", "C"],
+["msg", "Qual é a principal vantagem de colocar uma fila entre dois sistemas?", ["Um não precisa esperar nem conhecer o outro", "As mensagens ficam criptografadas sozinhas", "A fila substitui o banco de dados", "Tudo passa a ser processado em tempo real, sem nenhum atraso"], "Esse é o desacoplamento: cada lado trabalha no seu ritmo e falhas temporárias não se propagam.", "R"],
+["msg", "O que é um webhook?", ["Uma chamada HTTP que avisa outro sistema quando algo acontece", "Um banco de dados em memória usado para guardar os eventos recebidos", "Um firewall especializado em APIs", "Um formato de arquivo usado em logs"], "Em vez de o outro sistema ficar perguntando, você chama a URL dele quando o evento ocorre.", "R"],
+["msg", "Mensagens que falham várias vezes seguidas devem ir para onde?", ["Para uma fila de mensagens mortas (DLQ)", "Para o início da fila, para tentar de novo", "Direto para o lixo, sem registro", "Para uma tabela no banco de produção"], "A DLQ guarda as mensagens problemáticas para análise sem travar o restante.", "R"],
+["sec", "Um funcionário saiu da empresa. O que fazer com o acesso dele à nuvem?", ["Desativar o acesso e revogar as chaves na hora", "Manter ativo por 6 meses, por precaução", "Trocar só a senha e manter o usuário ativo por enquanto", "Deixar ativo enquanto não houver problema"], "Acessos órfãos são porta de entrada para incidentes; o desligamento deve ser imediato e automatizado.", "S"],
+["sec", "O que é criptografia em trânsito?", ["Proteger os dados enquanto viajam pela rede", "Proteger os dados guardados no disco", "Comprimir os dados para trafegarem mais rápido", "Guardar uma cópia dos dados em outra região"], "Em trânsito é a rede (TLS); em repouso é o armazenamento. Os dois se complementam.", "S"],
+["sec", "Como saber quem fez cada alteração na conta da nuvem?", ["Ativar o log de auditoria das chamadas de API", "Pedir que cada pessoa anote suas mudanças numa planilha", "Conferir a fatura no fim do mês", "Perguntar ao time na reunião semanal"], "Logs de auditoria registram quem, quando, de onde e o que foi feito em cada chamada.", "S"],
+["res", "O que é uma zona de disponibilidade?", ["Um ou mais data centers isolados dentro de uma região", "Um país inteiro coberto pela infraestrutura do provedor de nuvem", "Um servidor reservado para backups", "Um tipo de instância com preço reduzido"], "Zonas têm energia, rede e refrigeração independentes; por isso distribuir entre elas aumenta a disponibilidade.", "R"],
+["res", "O site ficou fora do ar porque o único servidor caiu. Qual era o problema de arquitetura?", ["Um ponto único de falha, sem redundância", "A falta de um disco maior e mais rápido no servidor", "A falta de mais memória RAM", "Um TTL de DNS curto demais"], "Qualquer componente sem redundância derruba o sistema inteiro quando falha.", "R"],
+["res", "Por que manter no mínimo 2 instâncias, mesmo com pouco tráfego?", ["Se uma falhar, a outra continua atendendo", "Para dobrar a velocidade das respostas em horário de pico", "Para reduzir o custo pela metade", "Para facilitar a leitura dos logs"], "O mínimo de duas instâncias em zonas diferentes garante redundância mesmo fora do pico.", "R"],
+["cmp", "O que significa 'serverless'?", ["Você não gerencia servidores e paga pelo uso", "Não existe nenhum servidor envolvido", "O código roda no navegador do usuário", "Só funciona em aplicações sem banco de dados"], "Os servidores existem, mas o provedor cuida deles, escala e cobra por execução.", "P"],
+["cmp", "Qual é a principal vantagem de usar containers no deploy?", ["A aplicação roda igual em qualquer ambiente", "O código fica mais rápido automaticamente em produção", "Os testes deixam de ser necessários", "A aplicação passa a dispensar rede"], "O container leva as dependências junto, eliminando o famoso 'na minha máquina funciona'.", "O"],
+["cmp", "Seu time tem um site simples e não quer cuidar de servidor, sistema operacional nem escala. Qual modelo?", ["Uma plataforma gerenciada (PaaS) que roda o código", "Comprar um servidor físico para o escritório", "Montar um cluster Kubernetes do zero", "Alugar VMs e instalar o sistema e o servidor web manualmente"], "No PaaS você entrega o código e a plataforma cuida de runtime, escala e patches.", "O"],
+["ops", "O que é um rollback?", ["Voltar para a versão anterior quando a nova dá problema", "Apagar o banco de dados para começar a nova versão do zero", "Reiniciar todos os servidores de uma vez", "Aumentar a quantidade de instâncias no pico"], "Ter rollback rápido e testado reduz o impacto de deploys ruins.", "O"],
+["ops", "Por que guardar o código de infraestrutura no Git?", ["Para ter histórico, revisão e poder voltar versões", "Porque o provedor cobra menos por isso", "Para a infraestrutura ficar mais rápida e mais barata", "Porque o console da nuvem deixa de funcionar"], "Infraestrutura versionada passa pelo mesmo processo de revisão e auditoria que o código.", "O"],
+["ops", "Qual métrica mostra mais diretamente que os usuários estão sendo afetados?", ["Taxa de erros e latência das requisições", "Quantidade de arquivos no disco", "Número de deploys feitos no mês", "Número de pessoas no time de plantão naquela semana"], "Erros e latência medem a experiência do usuário; CPU alta, por exemplo, nem sempre significa impacto.", "O"],
+["data", "Qual é a diferença entre um banco transacional (OLTP) e um data warehouse (OLAP)?", ["OLTP atende o dia a dia; OLAP analisa grandes volumes", "São iguais, só muda o fornecedor do software", "OLTP é para relatórios gerenciais; OLAP é para vendas online", "OLAP não guarda dados, só gera gráficos"], "OLTP lida com muitas transações pequenas; OLAP com poucas consultas que varrem muitos dados.", "P"],
+["data", "Você precisa mover 50 TB do escritório para a nuvem, mas a internet é lenta. Opção prática?", ["Um dispositivo físico de transferência do provedor", "Enviar por e-mail em várias partes", "Subir tudo pela internet numa única noite, com compressão", "Copiar para pendrives e enviar um por um"], "Com pouca banda, enviar discos físicos (como o Snowball) é mais rápido que semanas de upload.", "P"],
+["data", "O que é um data lake?", ["Um repositório central de dados brutos em vários formatos", "Um banco de dados só para transações", "Um tipo de cache em memória usado para acelerar os relatórios", "Uma ferramenta de gráficos para o negócio"], "O data lake guarda dados estruturados e não estruturados, geralmente em object storage barato.", "P"],
+["arch", "O que caracteriza uma arquitetura de microsserviços?", ["Serviços pequenos e independentes, cada um com seu papel", "Um único sistema com todo o código junto, implantado de uma vez", "Um servidor dedicado para cada usuário", "Um banco de dados separado para cada tela"], "Cada serviço pode ser desenvolvido, implantado e escalado de forma independente.", "O"],
+["arch", "Qual é a vantagem de uma aplicação stateless?", ["Qualquer instância atende qualquer requisição", "Ela passa a dispensar o uso de qualquer banco de dados", "Ela deixa de ter bugs de concorrência", "Ela funciona mesmo sem internet"], "Sem estado local, instâncias podem ser criadas e destruídas livremente pelo auto scaling.", "P"],
+["arch", "Em que situação faz sentido processar algo de forma assíncrona?", ["Quando o usuário não precisa do resultado na hora", "Quando a resposta precisa sair em poucos milissegundos", "Quando o dado é sigiloso", "Sempre que houver um banco de dados envolvido"], "Gerar relatórios, enviar e-mails ou processar vídeos são exemplos clássicos de tarefas assíncronas.", "R"]
+],
+m:[
+["db", "Relatórios pesados estão deixando o banco relacional lento, mas as escritas são normais. Melhor decisão?", ["Direcionar os relatórios para uma réplica de leitura", "Aumentar o tamanho da instância sempre que ficar lento", "Migrar o banco inteiro para NoSQL", "Rodar os relatórios na instância principal com menos índices"], "A réplica absorve as leituras pesadas sem afetar as escritas da instância principal, com custo previsível.", "P"],
+["db", "A página de um produto é consultada milhares de vezes por minuto e os dados mudam poucas vezes por dia. O que fazer?", ["Usar cache em memória com TTL (padrão cache-aside)", "Criar uma réplica de leitura dedicada para cada produto", "Consultar o banco a cada acesso, com um índice novo", "Mover o catálogo para o data warehouse da empresa"], "Dados lidos muito e alterados pouco são o caso ideal de cache: o banco recebe só uma fração das leituras.", "P"],
+["db", "Numa tabela com 500 milhões de linhas, a busca de usuário por e-mail ficou lenta. O plano de execução mostra full scan. O que fazer?", ["Criar um índice na coluna de e-mail", "Dobrar a RAM do banco", "Criar uma réplica de leitura", "Reescrever a aplicação em outra linguagem"], "Sem índice o banco lê a tabela inteira; com o índice ele vai direto às linhas certas.", "P"],
+["db", "O app precisa buscar produtos por texto livre, tolerando erros de digitação e ordenando por relevância. O que usar?", ["Um motor de busca, como OpenSearch ou Elasticsearch", "Consultas LIKE '%texto%' com índice no banco relacional", "Um cache em memória com todas as combinações de busca", "Uma tabela no data warehouse atualizada toda noite"], "Motores de busca usam índices invertidos, análise de texto e ranking de relevância, coisas que o LIKE não faz e que deixam o banco lento.", "P"],
+["msg", "Uma mensagem da fila sempre falha ao ser processada e fica voltando, atrapalhando as outras. O que configurar?", ["Uma dead-letter queue após N tentativas", "Aumentar o visibility timeout para a mensagem esperar mais", "Retentar indefinidamente até a mensagem ser processada", "Adicionar mais consumidores para dividir a carga"], "A DLQ isola a mensagem problemática para análise posterior, e o resto da fila continua fluindo.", "R"],
+["msg", "Sua fila entrega mensagens 'pelo menos uma vez'. Como evitar cobrar o cliente duas vezes?", ["Tornar o consumidor idempotente, com uma chave por operação", "Configurar a fila para garantir que nunca haja duplicatas", "Aumentar o número de consumidores para processar mais rápido", "Diminuir o timeout de visibilidade da fila"], "Com at-least-once a duplicata vai acontecer um dia; o consumidor precisa reconhecer e ignorar o que já processou.", "R"],
+["msg", "Um serviço precisa avisar outros três serviços quando um pedido é criado, sem conhecer nenhum deles. O que usar?", ["Um tópico pub/sub com um assinante por serviço", "Chamadas HTTP síncronas para cada serviço", "Uma fila única consumida pelos três", "Os três consultando a mesma tabela a cada segundo"], "No pub/sub, cada assinante recebe sua cópia do evento. Numa fila única, cada mensagem seria entregue a só um dos consumidores.", "R"],
+["msg", "Vários consumidores diferentes precisam ler os mesmos eventos e poder reprocessar os últimos 7 dias. Fila ou streaming?", ["Streaming (Kafka, Kinesis, Event Hubs) com retenção de 7 dias", "Uma fila tradicional para cada consumidor, com cópia das mensagens", "Uma fila única com retenção estendida para 7 dias", "Um tópico pub/sub entregando direto para cada consumidor"], "No streaming os eventos ficam retidos e cada consumidor controla sua posição, podendo voltar no tempo. Na fila a mensagem some depois de consumida.", "R"],
+["cost", "Um processamento em lote noturno pode ser interrompido e retomado sem problemas. Como reduzir o custo?", ["Usar instâncias spot", "Comprar instâncias reservadas por 3 anos", "Usar instâncias on-demand maiores", "Usar hosts dedicados"], "Spot pode custar uma fração do on-demand; como o job tolera interrupção, o risco de ser recolhida é aceitável.", "C"],
+["cost", "Alguns servidores rodam 24h com uso estável e vão continuar assim pelos próximos anos. Como economizar?", ["Contratar instâncias reservadas ou Savings Plans", "Migrar esses servidores para instâncias spot", "Manter on-demand para ter flexibilidade total", "Desligar e ligar os servidores manualmente todo dia"], "Compromisso de uso de 1 a 3 anos traz descontos grandes para carga estável e previsível.", "C"],
+["cost", "O serviço de logs virou um dos maiores custos, cheio de logs de debug em produção. O que fazer?", ["Reduzir o nível de log e a retenção em produção", "Mover os logs para outra ferramenta de observabilidade mais completa", "Guardar tudo por 10 anos na classe padrão, por garantia", "Desligar os alarmes baseados em logs para reduzir as consultas"], "Logs são cobrados por GB ingerido e armazenado; ajustar nível e retenção corta custo sem perder o que importa.", "C"],
+["cost", "Várias instâncias passam o tempo todo com cerca de 10% de CPU. Qual é a ação certa?", ["Rightsizing: trocar por tipos de instância menores", "Reservar essas instâncias por 3 anos para garantir o desconto", "Trocar por instâncias maiores para ter folga nos picos", "Mover tudo para spot, inclusive o banco de dados"], "Primeiro ajuste o tamanho e só depois assuma compromissos de longo prazo; reservar algo superdimensionado trava o desperdício por anos.", "C"],
+["net", "A fatura veio alta por tráfego de saída: seus servidores entregam vídeos e PDFs grandes direto para a internet. O que fazer primeiro?", ["Servir os arquivos pela CDN, com cache na borda", "Mover os servidores para uma região com tráfego mais barato", "Aumentar a instância para entregar os arquivos mais rápido", "Comprimir o banco de dados para reduzir o volume"], "A CDN atende a maior parte das requisições pelo cache, então a origem envia muito menos dados e a transferência pela CDN costuma ser mais barata.", "P"],
+["net", "Você quer bloquear SQL injection, XSS e bots maliciosos antes que cheguem à aplicação. O que usar?", ["Um WAF na frente da aplicação, na CDN ou no load balancer", "Liberar só a porta 443 no security group da aplicação", "Instalar um antivírus em cada servidor da aplicação", "Usar um DNS privado para esconder o endereço da aplicação"], "Security groups filtram por IP e porta; o WAF inspeciona o conteúdo das requisições HTTP e bloqueia padrões de ataque.", "S"],
+["net", "Instâncias em subnets privadas precisam baixar atualizações da internet, mas não podem receber conexões de fora. O que usar?", ["Um NAT Gateway para o tráfego de saída", "Um IP público em cada instância", "Liberar entrada de 0.0.0.0/0", "A VPN do notebook do administrador"], "O NAT permite conexões de saída iniciadas pelas instâncias e bloqueia conexões que venham de fora.", "S"],
+["net", "A empresa quer ligar o data center à nuvem com latência estável e alta banda para replicação contínua. Qual opção?", ["Um link dedicado, como Direct Connect ou ExpressRoute", "Uma VPN site-to-site pela internet pública, sem link dedicado", "Uma CDN entre o data center e a nuvem", "Acesso pela internet usando IPs públicos com allowlist"], "O link dedicado não passa pela internet pública, então a latência é previsível. A VPN pela internet é mais barata, mas varia mais.", "P"],
+["cmp", "Uma API crítica feita com funções serverless sofre com cold start na latência p99. Qual ajuste resolve?", ["Manter instâncias pré-aquecidas (concorrência provisionada)", "Aumentar o timeout da função para 15 minutos", "Reduzir a memória da função para ela iniciar mais leve", "Desligar os logs da função para ganhar alguns milissegundos"], "Instâncias já iniciadas eliminam a inicialização na hora da requisição, com um custo fixo pequeno.", "P"],
+["cmp", "Um time de 2 pessoas vai lançar uma API pequena com tráfego esporádico. Onde rodar?", ["Containers ou funções serverless gerenciados", "Um cluster Kubernetes autogerenciado em VMs", "Três VMs fixas atrás de um load balancer, com auto scaling desligado", "Um servidor físico alugado num data center local"], "Para um time pequeno, o custo operacional pesa mais que tudo: serverless escala a zero e dispensa cuidar de cluster.", "P"],
+["cmp", "São 30 microsserviços em containers, e o time de plataforma, experiente, precisa de controle fino de rede, scheduling e sidecars. O que escolher?", ["Kubernetes gerenciado (EKS, AKS, GKE)", "Funções serverless para todos os 30 serviços", "Uma única VM grande com todos os containers via Docker Compose", "Containers sem orquestração, iniciados por scripts"], "Com essa escala e esse time, o Kubernetes oferece o controle necessário, e a versão gerenciada tira o peso do control plane.", "P"],
+["cmp", "Um job de processamento de vídeo leva cerca de 3 horas. Onde rodar?", ["Em containers ou num serviço de batch, sem limite de tempo", "Numa função Lambda com o timeout máximo configurado", "Atrás do API Gateway, respondendo de forma síncrona", "Numa função disparada pela CDN a cada requisição de vídeo"], "Funções serverless têm limite de execução (15 minutos no Lambda). Serviços de batch e containers não têm essa restrição.", "P"],
+["ops", "Você vai lançar uma versão arriscada e quer expor primeiro a 5% dos usuários, observando as métricas. Qual estratégia?", ["Canary release, aumentando a fatia aos poucos", "Big bang para todos de uma vez", "Recreate (derrubar a versão antiga e subir a nova)", "Editar o código direto em produção"], "No canary, uma pequena fatia do tráfego vai para a versão nova; se as métricas pioram, o rollback afeta poucos usuários.", "O"],
+["ops", "Você quer manter duas versões completas lado a lado e virar todo o tráfego de uma vez, com rollback instantâneo. Qual estratégia?", ["Blue-green deployment", "Canary release", "Recreate", "Hotfix direto em produção"], "No blue-green o ambiente antigo continua pronto; voltar é só apontar o tráfego de volta para ele.", "O"],
+["ops", "Os alertas disparam dezenas de vezes por dia e o time passou a ignorá-los. O que fazer?", ["Alertar só sobre sintomas que afetam o usuário", "Criar alertas adicionais para cada métrica de infraestrutura", "Silenciar todos os alertas fora do horário comercial", "Mandar os alertas para um canal com mais gente olhando"], "Fadiga de alertas faz incidentes reais passarem despercebidos. Bons alertas são poucos e acionáveis, e indicam impacto real.", "O"],
+["ops", "Uma requisição passa por 6 microsserviços e está lenta, mas ninguém sabe onde. O que usar?", ["Tracing distribuído de ponta a ponta na requisição", "Ler os logs do primeiro serviço da cadeia", "Aumentar a CPU de todos os serviços ao mesmo tempo", "Adicionar métricas de CPU e memória em cada serviço"], "O trace mostra o caminho completo da requisição e quanto tempo cada serviço levou, apontando o gargalo.", "O"],
+["arch", "Com auto scaling, usuários são deslogados ao cair numa instância diferente, porque a sessão fica na memória do servidor. A solução mais robusta é:", ["Guardar a sessão num Redis externo e deixar o app stateless", "Usar sticky sessions no load balancer para sempre", "Desligar o auto scaling e manter um número fixo de instâncias", "Aumentar a RAM das instâncias para guardar mais sessões"], "Aplicações stateless podem escalar e ser substituídas livremente; o estado fica num serviço feito para isso.", "R"],
+["arch", "Você quer ligar e desligar uma funcionalidade nova arriscada, e até liberar para poucos usuários, sem fazer deploy. O que usar?", ["Feature flags", "Uma branch de longa duração", "Deploy de madrugada", "Código comentado"], "Feature flags separam deploy de lançamento: o código vai para produção desligado e é ativado quando e para quem você quiser.", "O"],
+["arch", "O app mobile precisa montar a tela inicial com dados de 5 serviços diferentes. Como organizar?", ["Um BFF (backend for frontend) que agrega as chamadas no servidor", "O app chama os 5 serviços direto, em sequência", "O app acessa os bancos dos serviços diretamente", "Um serviço novo que copia periodicamente os bancos dos outros cinco"], "O BFF faz as chamadas dentro da rede, que é mais rápida, e devolve exatamente o que a tela precisa, poupando bateria e dados do celular.", "P"],
+["arch", "O monolito está difícil de manter e o time quer microsserviços. Qual é o primeiro passo mais prudente?", ["Extrair aos poucos (strangler fig), domínio por domínio", "Reescrever o sistema inteiro do zero em paralelo e virar a chave", "Criar um microsserviço para cada tabela do banco de dados atual", "Dividir por camada técnica: um serviço de front, um de back e um de banco"], "A extração gradual entrega valor cedo e reduz o risco; reescritas completas costumam atrasar anos.", "O"],
+["res", "O negócio aceita perder poucos minutos de dados e ficar algumas horas fora num desastre regional, mas quer custo baixo. Qual estratégia de DR?", ["Pilot light: replicar os dados e recriar o resto via IaC", "Active-active em duas regiões, com tráfego nas duas o tempo todo", "Backup semanal guardado na mesma região do ambiente", "Multi-AZ na mesma região, já que cobre desastres regionais"], "RPO de minutos pede replicação contínua dos dados; RTO de horas permite subir o restante só quando necessário, mantendo o custo baixo.", "R"],
+["res", "Em recuperação de desastres, o que significa RPO?", ["Quanto de dados você pode perder, medido em tempo", "Quanto tempo o sistema pode levar para voltar ao ar", "O custo total aceitável para a recuperação", "A quantidade de réplicas necessárias do banco"], "RPO (Recovery Point Objective) é a perda de dados aceitável; RTO (Recovery Time Objective) é o tempo aceitável fora do ar.", "R"],
+["res", "Como ganhar confiança de que o sistema aguenta falhas reais, como a perda de uma zona?", ["Chaos engineering e game days com falhas controladas", "Esperar uma falha real e fazer um bom postmortem", "Escrever mais testes unitários para os serviços críticos", "Aumentar o número de instâncias em todas as zonas"], "Provocar falhas controladas revela pontos fracos antes que um incidente real os encontre.", "R"],
+["res", "Como proteger os backups contra ransomware?", ["Backups imutáveis numa conta separada", "Backup no mesmo servidor de produção", "Backup num pendrive do administrador", "Usar a mesma credencial de produção para os backups"], "Se o atacante compromete produção, não deve conseguir apagar nem criptografar os backups: imutabilidade e isolamento de conta impedem isso.", "R"],
+["data", "Analistas rodam consultas agregadas sobre bilhões de linhas no banco transacional de produção. O que fazer?", ["Levar os dados para um data warehouse e analisar lá", "Criar mais índices no banco de produção para as consultas", "Rodar as consultas de madrugada direto em produção", "Exportar as tabelas para planilhas e analisar lá"], "Data warehouses são colunares e feitos para agregações em grande volume, sem disputar recursos com a aplicação.", "P"],
+["data", "Você quer consultar com SQL arquivos que estão no data lake, sem carregá-los num banco. O que usar?", ["Um motor de consulta serverless, como Athena ou BigQuery", "Baixar os arquivos e abrir no Excel para análise", "Importar os arquivos para o banco transacional de produção", "Carregar os arquivos num cache em memória antes de consultar"], "Esses motores leem os arquivos direto do object storage e cobram pelo volume lido, sem infraestrutura para manter.", "P"],
+["data", "Qual formato de arquivo costuma ser mais eficiente para consultas analíticas num data lake?", ["Parquet (colunar e comprimido)", "CSV, por ser simples e legível", "JSON, por suportar dados aninhados", "XML, por ter esquema validável"], "Formatos colunares leem só as colunas usadas e comprimem muito melhor, reduzindo tempo e custo das consultas.", "P"],
+["data", "Logs com mais de 30 dias quase nunca são lidos, mas precisam ser guardados por um ano. Como automatizar?", ["Uma política de ciclo de vida (lifecycle) no bucket", "Um script manual que alguém do time roda todo mês", "Apagar automaticamente tudo que tiver mais de 30 dias", "Deixar tudo na classe padrão e revisar a fatura no fim do ano"], "Políticas de ciclo de vida movem e expiram objetos automaticamente por idade, sem esforço manual.", "P"],
+["sec", "Uma aplicação numa VM precisa ler arquivos do storage. Como dar as credenciais a ela?", ["Atribuir uma role ou managed identity à instância", "Colocar uma chave de acesso no código da aplicação", "Usar a chave da conta root, que já tem todas as permissões", "Deixar o bucket público para a VM conseguir ler"], "Com role ou managed identity a instância recebe credenciais temporárias e rotacionadas automaticamente, sem segredo guardado em lugar nenhum.", "S"],
+["sec", "O pipeline de CI precisa fazer deploy na nuvem. Como autenticar sem guardar uma chave de longa duração?", ["Federação OIDC (workload identity) entre o CI e a nuvem", "Uma chave de acesso permanente nos secrets do repositório", "A senha do administrador", "Desativar a autenticação do deploy"], "Com OIDC o CI troca um token de curta duração por credenciais temporárias, e não há chave fixa que possa vazar.", "S"],
+["sec", "Dados sensíveis precisam ser criptografados, com controle de quem usa a chave e rotação periódica. O que usar?", ["Um serviço de gerenciamento de chaves (KMS)", "Uma chave fixa no código, guardada num repositório privado", "Codificar os dados em Base64 antes de gravar", "Deixar sem criptografia e restringir o acesso pela rede"], "O KMS controla e audita cada uso da chave e faz a rotação. Base64 é só codificação, não criptografia.", "S"],
+["sec", "Um bucket foi exposto publicamente por engano. Como evitar que isso aconteça em toda a organização?", ["Políticas de guarda no nível da organização que bloqueiam o acesso público", "Treinar o time sobre configuração segura de buckets", "Revisar manualmente os buckets de todas as contas de vez em quando", "Enviar um e-mail mensal lembrando de não expor buckets"], "Guardrails no nível da organização impedem a configuração errada, em vez de depender de cada pessoa lembrar.", "S"],
+["net", "Usuários de várias regiões acessam uma API. Você quer mandar cada um para a região saudável mais próxima, com failover automático. O que configurar?", ["Roteamento DNS por latência com health checks", "Um único balanceador numa região central do país", "Um IP fixo diferente para cada cliente", "Registros DNS com TTL de 24 horas"], "O DNS com health checks responde com a região mais próxima que estiver saudável e tira as que falharem.", "R"],
+["net", "Serviços internos precisam acessar um serviço gerenciado do provedor sem passar pela internet. O que usar?", ["Um endpoint privado dentro da rede virtual", "Um IP público com uma lista de IPs liberados no firewall", "Um NAT Gateway com mais banda", "A VPN do notebook de um desenvolvedor"], "Endpoints privados levam o tráfego pela rede do provedor, sem exposição à internet.", "S"],
+["net", "Qual é a diferença prática entre security group e network ACL?", ["Security group é stateful e por recurso; ACL é stateless e por subnet", "São iguais; só muda o nome em cada provedor", "ACL é stateful e aplicada por recurso; security group é por subnet", "Security group só filtra o tráfego de saída"], "Por ser stateful, o security group libera a resposta automaticamente; na ACL é preciso liberar os dois sentidos.", "S"],
+["db", "Um banco relacional precisa de alta disponibilidade e também precisa escalar as leituras. Qual combinação?", ["Multi-AZ para failover e réplicas de leitura", "Só uma instância maior, que resolve as duas coisas", "Só multi-AZ, que também absorve leituras extras", "Backup diário e uma instância de reserva desligada"], "O standby multi-AZ normalmente não atende leituras; as réplicas fazem isso. São recursos complementares.", "R"],
+["db", "Os dados são acessados por chave, com picos de tráfego imprevisíveis. Qual banco escala melhor sem planejar capacidade?", ["Um NoSQL gerenciado em modo sob demanda", "Um banco relacional numa VM de tamanho fixo", "Um data warehouse com cluster provisionado", "Um banco em memória sem persistência"], "No modo sob demanda o serviço ajusta a capacidade sozinho e cobra por requisição.", "P"],
+["db", "Numa camada de cache, o que significa TTL?", ["O tempo de vida de uma chave antes de expirar", "O total de transações por segundo que o cache suporta", "O tipo de criptografia usada nas chaves", "O tamanho máximo de memória do cache"], "O TTL define por quanto tempo um dado pode ficar desatualizado no cache.", "P"],
+["cost", "Alguns dados são acessados de forma imprevisível: às vezes muito, às vezes nada por meses. Qual classe de storage?", ["Uma classe com camadas automáticas por padrão de acesso", "Sempre a classe de arquivamento, que é a mais barata de todas", "Sempre a classe padrão, para não ter surpresa", "Discos SSD de alta performance"], "Classes com tiering automático movem os objetos entre camadas conforme o uso, sem taxa de recuperação.", "C"],
+["cost", "Uma função serverless roda 24h por dia com carga alta e constante, e ficou cara. O que avaliar?", ["Migrar para containers ou VMs com desconto por compromisso", "Aumentar a memória da função", "Dividir o código em mais funções menores, com menos memória cada", "Ativar logs detalhados para investigar"], "Serverless brilha com carga variável; com uso constante e alto, capacidade dedicada costuma sair mais barata.", "C"],
+["cost", "Como reduzir o custo de transferência de dados entre regiões?", ["Manter dados e processamento na mesma região", "Replicar todos os dados para todas as regiões disponíveis", "Usar instâncias maiores nas duas regiões", "Desligar a criptografia em trânsito"], "Tráfego entre regiões é cobrado; replique só o que a resiliência exige.", "C"],
+["msg", "Uma fila padrão pode entregar mensagens fora de ordem. E quando você precisa de ordem estrita?", ["Usar fila FIFO ou particionar por chave", "Aumentar o número de consumidores da fila padrão", "Diminuir o tamanho das mensagens", "Aumentar a retenção da fila padrão"], "Filas FIFO e partições garantem a ordem por grupo, com alguma perda de vazão.", "R"],
+["msg", "O consumidor demora mais que o visibility timeout e a mensagem é entregue duas vezes. O que ajustar?", ["Aumentar o visibility timeout para cobrir o processamento", "Diminuir o visibility timeout para a mensagem voltar mais rápido", "Desativar as retentativas da fila", "Apagar e recriar a fila"], "Se o tempo acaba antes do fim do processamento, a mensagem volta a ficar visível para outro consumidor.", "R"],
+["msg", "Cada serviço deve receber só os tipos de evento que lhe interessam. O que usar?", ["Um barramento de eventos com regras de filtragem", "Uma fila única lida e filtrada por todos os serviços", "Um cron que consulta o banco a cada minuto", "Um e-mail automático para cada serviço"], "O barramento roteia cada evento para os destinos cujas regras casam com ele.", "R"],
+["sec", "Usuários externos fazem login com Google, e o app precisa de tokens para chamar a API. O que usar?", ["Um provedor de identidade com federação OIDC", "Criar usuários de IAM na nuvem para cada cliente do app", "Guardar a senha do Google no banco", "Uma chave de API compartilhada no app"], "O provedor de identidade cuida do login federado e emite tokens que a API valida.", "S"],
+["sec", "Dados de cartão precisam ser protegidos. Além da criptografia em repouso, qual prática reduz o risco?", ["Tokenizar e guardar só o necessário, com acesso restrito", "Guardar em texto puro para facilitar as consultas e os relatórios", "Mascarar os números apenas na tela", "Fazer backup diário num disco externo"], "O que não é guardado não vaza: tokenização reduz o escopo de dados sensíveis.", "S"],
+["sec", "Como separar ambientes e reduzir o impacto de um incidente de segurança?", ["Contas separadas por ambiente com políticas centrais", "Uma única conta com tudo junto, separando os ambientes por tags", "Separar os ambientes só pelo nome dos recursos", "Usar a mesma credencial em todos os ambientes"], "A conta é a fronteira de isolamento mais forte; um incidente em dev não alcança produção.", "S"],
+["res", "Qual é a diferença entre RTO e RPO?", ["RTO é o tempo para voltar; RPO é a perda de dados aceitável", "RTO é a perda de dados; RPO é o tempo para voltar", "Os dois medem o custo aceitável da recuperação de desastres", "RTO vale para bancos; RPO, para servidores"], "RTO responde 'quanto tempo fora?'; RPO responde 'quanto dado perdido?'.", "R"],
+["res", "O que caracteriza a estratégia de DR 'warm standby'?", ["Uma versão reduzida rodando na outra região, pronta para escalar", "Apenas backups guardados em outra região", "Duas regiões ativas recebendo o tráfego total o tempo todo", "Nenhuma infraestrutura até o desastre acontecer"], "Fica entre pilot light e active-active: recupera mais rápido que o primeiro e custa menos que o segundo.", "R"],
+["res", "A página precisa continuar funcionando quando o serviço de recomendações cai. O que fazer?", ["Degradação graciosa: mostrar a página sem recomendações", "Devolver erro 500 para a página inteira", "Retentar a chamada indefinidamente até o serviço responder", "Desligar a página até o serviço voltar"], "Funcionalidades secundárias não devem derrubar o fluxo principal.", "R"],
+["cmp", "Instâncias levam 8 minutos para ficar prontas, e o auto scaling não acompanha os picos. O que melhora?", ["Imagens pré-configuradas e escalar com antecedência", "Aumentar o tempo de cooldown do grupo de auto scaling", "Escalar apenas pelo uso de memória", "Desativar o health check das instâncias"], "Golden images cortam o tempo de boot, e o scaling preditivo ou agendado sobe capacidade antes do pico.", "P"],
+["cmp", "Quando é melhor usar containers em vez de funções serverless?", ["Processos longos ou tráfego alto e constante", "Eventos curtos que acontecem de vez em quando", "Quando você quer custo zero se estiver ocioso", "Quando o time não quer gerenciar nada"], "Containers dão controle do runtime e não têm limite de duração; funções brilham em cargas curtas e esporádicas.", "P"],
+["cmp", "Você treina modelos de IA em GPU por algumas horas por semana. Como economizar?", ["Ligar GPUs sob demanda ou spot só durante o treino", "Manter as GPUs ligadas 24h para estarem sempre prontas", "Comprar GPUs físicas para o escritório", "Treinar em CPUs de uso geral"], "GPUs são caras por hora; pagar só durante o uso, e com spot quando há checkpoint, corta muito o custo.", "C"],
+["ops", "O que é drift de infraestrutura?", ["Diferença entre o código de IaC e o que existe de fato", "Variação natural da latência da rede", "Movimento automático de dados entre regiões para balancear carga", "Atraso acumulado no pipeline de deploy"], "Drift surge de mudanças manuais no console; detectá-lo mantém o IaC como fonte da verdade.", "O"],
+["ops", "Como garantir que mudanças de infraestrutura sejam revisadas antes de serem aplicadas?", ["Pull request com o plano do IaC e aplicação via pipeline", "Cada pessoa aplica a partir do próprio notebook", "Fazer as mudanças direto no console, com um colega olhando", "Revisar as mudanças só depois de um incidente"], "O plano mostra o que vai mudar e a revisão pega erros antes de chegarem à produção.", "O"],
+["ops", "O que é um runbook?", ["Um passo a passo para responder a um incidente ou tarefa", "Um log com o histórico de execução de cada container do cluster", "Um tipo de teste de carga", "Um relatório mensal de custos"], "Runbooks reduzem o tempo de resposta e podem ser automatizados com o tempo.", "O"],
+["data", "Você precisa processar grandes volumes em lote, com transformações complexas em paralelo. Qual tecnologia?", ["Um motor de processamento distribuído, como Spark", "Um único banco relacional de grande porte", "Uma única função serverless configurada com o timeout máximo", "Um cache em memória com scripts agendados"], "Motores distribuídos dividem os dados entre muitos workers e processam em paralelo.", "P"],
+["data", "Clientes pedem a exclusão dos seus dados (LGPD), e eles estão espalhados no data lake. O que facilita?", ["Formatos de tabela com suporte a delete, como Iceberg ou Delta", "Arquivos CSV sem índice nem catálogo", "Copiar o data lake inteiro para várias regiões e apagar uma delas", "Guardar todos os dados num único arquivo"], "Formatos de tabela abertos permitem apagar e atualizar registros específicos sem reescrever tudo à mão.", "S"],
+["data", "Como controlar quais analistas podem ver colunas sensíveis no data lake?", ["Catálogo de dados com permissões por tabela e coluna", "Acesso ao bucket inteiro liberado para todos", "Cópias sem as colunas sensíveis, feitas à mão toda semana", "Confiar no bom senso dos analistas"], "A governança centralizada aplica permissões finas sem duplicar dados.", "S"],
+["arch", "Um cliente da sua API pública faz milhares de chamadas por segundo e prejudica os demais. O que aplicar?", ["Rate limiting e cotas por cliente no gateway", "Aumentar as instâncias indefinidamente", "Bloquear a API inteira até o abuso parar de acontecer", "Desligar os logs para aliviar a carga"], "Limites por cliente protegem a capacidade compartilhada e dão previsibilidade a todos.", "S"],
+["arch", "Para que serve uma idempotency key numa API de pagamentos?", ["Para que repetir a requisição não gere cobrança duplicada", "Para criptografar os dados do cartão antes de enviar o pagamento", "Para acelerar a resposta da API", "Para identificar qual usuário fez a compra"], "Se o cliente reenvia após um timeout, o servidor reconhece a chave e devolve o resultado original.", "R"],
+["arch", "Num sistema orientado a eventos, o que é consistência eventual?", ["Os dados convergem depois de algum tempo, não na hora", "Os dados nunca chegam a ficar consistentes", "Toda escrita é síncrona e confirmada em todos os serviços", "Só o banco principal guarda os dados"], "Os serviços se atualizam ao processar os eventos; por um curto período, podem divergir.", "R"]
+],
+d:[
+["db", "Seu banco distribuído precisa continuar aceitando escritas nas duas regiões mesmo durante uma partição de rede entre elas. Do que você abre mão, segundo o teorema CAP?", ["Consistência forte: as regiões passam a ser eventualmente consistentes", "Disponibilidade: uma das regiões passa a recusar escritas", "Tolerância a partição: a rede entre regiões nunca pode falhar", "Durabilidade: as escritas podem ser perdidas durante a partição"], "Durante uma partição, ou você recusa escritas (consistência) ou aceita nos dois lados e reconcilia depois (disponibilidade).", "P"],
+["db", "Numa tabela NoSQL, a chave de partição é a data do dia, e todas as escritas caem na mesma partição. Como resolver?", ["Espalhar a chave de partição (write sharding)", "Aumentar a capacidade provisionada total da tabela", "Criar um índice secundário global pela data", "Trocar as queries por scans paralelos com filtros"], "A capacidade é dividida por partição; uma partição quente limita tudo. Espalhar a chave distribui a carga.", "P"],
+["db", "Você quer multi-região active-active com escritas nas duas regiões num banco relacional. Qual é o maior desafio?", ["Resolver conflitos de escrita e manter a consistência", "Configurar o DNS com roteamento por latência entre as regiões", "Configurar a CDN para cachear as respostas da API", "Centralizar os logs das duas regiões num só lugar"], "Escritas simultâneas no mesmo registro em regiões diferentes geram conflitos que precisam de estratégia (last-writer-wins, particionar por região etc.).", "P"],
+["db", "Dois clientes tentam comprar o último item do estoque no mesmo instante e os dois conseguem. Como evitar?", ["Escrita condicional ou lock na linha do estoque antes da baixa", "Ler o estoque, validar na aplicação e então gravar a baixa", "Colocar o estoque em cache para a leitura ficar mais rápida", "Retentar a compra automaticamente quando der erro no pagamento"], "O padrão ler e depois gravar sem checar gera condição de corrida. Gravar só se o valor não mudou (ou travar a linha) garante que só um vença.", "P"],
+["msg", "O serviço grava o pedido no banco e precisa publicar um evento de forma confiável, sem perder nenhum nem publicar evento de pedido que não existe. Qual padrão?", ["Transactional outbox: gravar o evento na mesma transação", "Publicar o evento antes do commit", "Publicar dentro de um try/catch depois do commit", "Pedir ao cliente que reenvie se der erro"], "No outbox, o evento é gravado na mesma transação do pedido e um processo separado o publica, eliminando o problema da escrita dupla.", "R"],
+["msg", "Os eventos de cada cliente precisam ser processados em ordem, mas você quer paralelismo entre clientes diferentes. Como?", ["Particionar pelo ID do cliente (partition key ou grupo FIFO)", "Uma fila única com um só consumidor para todos os clientes", "Ordenar por timestamp no consumidor que pegar a mensagem", "Abrir mão da ordem e corrigir os dados num job noturno"], "A ordem é garantida dentro de cada partição; clientes diferentes caem em partições diferentes e são processados em paralelo.", "R"],
+["msg", "Um consumidor de streaming caiu no meio do lote e voltou. Como obter efeito 'exactly-once' na prática?", ["Gravar de forma idempotente e confirmar o offset depois", "Confirmar o offset antes de processar, para não reprocessar", "Ativar retentativas no produtor para evitar perda de eventos", "Aumentar o número de partições do tópico"], "Na prática o reprocessamento vai acontecer; com escrita idempotente e offset confirmado depois, reprocessar não muda o resultado.", "R"],
+["msg", "Por horas o produtor gera mais mensagens do que os consumidores processam, e a fila só cresce. O que fazer?", ["Escalar consumidores pela fila e limitar o produtor", "Só aumentar a retenção da fila para não perder mensagens", "Apagar as mensagens mais antigas quando a fila passar de um limite", "Trocar a fila por chamadas síncronas entre os serviços"], "Escalar pela profundidade da fila resolve picos; se a demanda supera a capacidade de forma sustentada, o produtor precisa ser limitado.", "R"],
+["res", "Depois de uma falha, milhares de clientes retentam ao mesmo tempo e derrubam o serviço de novo. O que aplicar?", ["Exponential backoff com jitter e circuit breaker", "Retentativa imediata e infinita em todos os clientes", "Reduzir o timeout no servidor para liberar conexões", "Aumentar o número de retentativas por cliente"], "O jitter espalha as retentativas no tempo e o circuit breaker para de insistir enquanto o serviço se recupera.", "R"],
+["res", "Uma dependência lenta está esgotando as threads da sua API e derrubando endpoints que nem usam essa dependência. Como conter?", ["Timeouts curtos, circuit breaker e bulkhead por dependência", "Aumentar o pool de threads sem limite para absorver a lentidão", "Remover os timeouts para as chamadas conseguirem terminar", "Chamar a dependência duas vezes em paralelo e usar a mais rápida"], "O bulkhead isola recursos por dependência, então a lentidão de uma não contamina o resto do sistema.", "R"],
+["res", "Uma região está parcialmente degradada: o ping responde, mas 20% das requisições falham (gray failure). Como detectar e reagir?", ["Health checks por taxa de sucesso e latência reais", "Health check por ping (ICMP) em cada servidor da região", "Esperar a página de status do provedor confirmar o incidente", "Failover manual por DNS, com TTL de um dia nos registros"], "Falhas parciais enganam checagens superficiais; só sinais do ponto de vista do cliente revelam que algo está errado.", "R"],
+["res", "Num SaaS grande, uma falha ou um deploy ruim derruba todos os clientes de uma vez. Como reduzir o raio de explosão?", ["Arquitetura em células, com deploy gradual célula a célula", "Um único cluster gigante, com muitas réplicas por serviço", "Mais réplicas de cada serviço na mesma zona de disponibilidade", "Deploy global simultâneo para todos terem a mesma versão"], "Cada célula atende uma fração dos clientes de forma independente; um problema afeta só aquela fatia.", "R"],
+["ops", "Seu SLO é de 99,9% de disponibilidade mensal. Quanto tempo de indisponibilidade isso permite, aproximadamente?", ["Cerca de 43 minutos", "Cerca de 4 horas", "Cerca de 8,7 horas", "Cerca de 4 minutos"], "30 dias têm 43.200 minutos; 0,1% disso dá cerca de 43 minutos. Esse é o seu error budget.", "O"],
+["ops", "Uma requisição passa por 3 componentes em série, cada um com 99,9% de disponibilidade. Qual a disponibilidade do conjunto?", ["Cerca de 99,7%", "99,9%", "99,99%", "Cerca de 99,97%"], "Em série, as disponibilidades se multiplicam: 0,999³ ≈ 0,997. Cada dependência a mais reduz o total.", "O"],
+["ops", "O error budget do mês acabou na segunda semana. Qual é a prática recomendada de SRE?", ["Congelar lançamentos arriscados e focar em confiabilidade", "Recalcular o SLO para um valor menor e liberar mais deploys", "Ignorar o budget e seguir o roadmap planejado", "Acelerar os deploys para corrigir os problemas mais rápido"], "O error budget é o acordo entre velocidade e estabilidade: quando acaba, o foco muda para confiabilidade.", "O"],
+["ops", "Você precisa renomear uma coluna sem downtime, com a aplicação em rolling deploy. Como fazer?", ["Expand/contract: migrar em fases compatíveis com as duas versões", "Renomear a coluna e fazer o deploy da nova versão ao mesmo tempo", "Parar a aplicação, migrar a coluna e subir a nova versão", "Criar uma view com o nome novo e apagar a coluna antiga na mesma hora"], "Durante o rolling deploy convivem duas versões do app; cada fase da migração precisa ser compatível com ambas.", "O"],
+["arch", "Depois de atualizar um produto, o cache continua mostrando o preço antigo. Qual é a estratégia mais comum?", ["Gravar no banco e invalidar a chave do cache, com TTL de segurança", "Atualizar o cache primeiro e depois gravar no banco", "Nunca expirar o cache e recarregar tudo uma vez por dia", "Desligar o cache nos horários de pico para evitar inconsistência"], "Invalidar após a escrita faz a próxima leitura buscar o dado novo; o TTL limita o estrago se uma invalidação falhar.", "P"],
+["arch", "Uma compra envolve pagamento, estoque e entrega, cada um num microsserviço com seu banco. Como manter a consistência?", ["Saga, com ações compensatórias quando uma etapa falha", "Transação distribuída 2PC envolvendo todos os serviços", "Um banco único compartilhado por todos os microsserviços", "Chamadas síncronas em cadeia, ignorando falhas parciais"], "A saga executa passos locais e, se algo falha, desfaz os anteriores com compensações (como estornar o pagamento).", "R"],
+["arch", "Quando faz sentido aplicar CQRS?", ["Quando leitura e escrita têm modelos e cargas bem diferentes", "Em todo CRUD simples, como padrão de projeto do time", "Para escrever menos código e reduzir o número de serviços", "Para substituir o banco de dados por um barramento de eventos"], "CQRS adiciona complexidade e consistência eventual; compensa quando as consultas precisam de visões bem diferentes do modelo de escrita.", "P"],
+["arch", "Uma API chama A → B → C → D em sequência, cada chamada com p99 de 200 ms, e a latência total ficou ruim. O que fazer?", ["Paralelizar chamadas e tirar do caminho o que puder ser assíncrono", "Aumentar o timeout das chamadas para evitar erros", "Adicionar retentativas em cada chamada da cadeia", "Trocar a serialização por um formato binário em todas as chamadas"], "Latências em série se somam (e as caudas pioram). Paralelizar e tornar assíncrono o que for possível encurta o caminho crítico.", "P"],
+["cmp", "Num pico, funções serverless abrem milhares de conexões com o banco relacional e esgotam o limite. Qual a solução?", ["Usar um proxy de conexões (RDS Proxy, PgBouncer)", "Aumentar max_connections do banco sem limite", "Abrir uma conexão nova a cada query e fechar logo depois", "Aumentar a memória das funções para segurar mais conexões"], "O proxy mantém um pool compartilhado e reaproveita conexões, protegendo o banco das rajadas de concorrência.", "P"],
+["cmp", "No Kubernetes, pods são mortos por OOMKilled enquanto os nós ficam subutilizados. O que fazer?", ["Calibrar requests e limits pelo uso real", "Remover os limits de todos os pods para eles nunca serem mortos", "Adicionar mais nós ao cluster", "Reiniciar os pods automaticamente a cada poucas horas"], "Requests mal calibrados confundem o scheduler, e limits baixos matam pods. Medir o consumo real equilibra estabilidade e ocupação.", "P"],
+["cmp", "O autoscaling de pods por CPU não reage quando a fila de mensagens cresce, porque os workers esperam I/O. Como escalar?", ["Escalar pelo tamanho da fila (KEDA)", "Baixar o limite de CPU do HPA para 10%", "Escalar por uso de memória dos pods, que sobe junto com a fila", "Escalar por um cron fixo nos horários de pico"], "Para workers de fila o sinal certo é o trabalho pendente; CPU pode ficar baixa mesmo com milhares de mensagens esperando.", "P"],
+["cmp", "Durante deploys, algumas requisições falham com 502. Qual é a causa provável e a correção?", ["Desligamento abrupto: tratar SIGTERM e drenar conexões", "Pods morrendo devagar demais: reduzir o terminationGracePeriod para zero", "Health checks atrapalhando o deploy: desativá-los durante a troca de versão", "Poucas réplicas: só aumentar o número de pods durante o deploy"], "Sem graceful shutdown o pod morre com requisições em andamento ou ainda recebendo tráfego. Drenar antes de encerrar evita os erros.", "P"],
+["sec", "No seu SaaS multi-tenant, alguns clientes enterprise exigem isolamento forte de dados por regulação. Qual modelo?", ["Silo para esses tenants e pool para os demais", "Todos os dados numa tabela única, sem coluna de tenant", "Uma conta de nuvem separada para cada usuário final", "Criptografar só os backups dos clientes enterprise"], "O modelo híbrido dá isolamento a quem precisa (e paga por ele) sem multiplicar o custo para todos os outros.", "S"],
+["sec", "Os microsserviços precisam autenticar uns aos outros e criptografar o tráfego interno. O que adotar?", ["mTLS com identidades de workload (por exemplo, via service mesh)", "Confiar em todo tráfego que vem da rede interna", "Uma lista de IPs liberados entre os serviços", "Uma senha compartilhada entre todos os serviços, guardada no cofre"], "Com mTLS cada serviço prova sua identidade com certificado, e o tráfego vai criptografado mesmo dentro da rede.", "S"],
+["sec", "O que caracteriza uma abordagem zero trust?", ["Verificar identidade e contexto a cada acesso, mesmo dentro da rede", "Um firewall de perímetro forte, com tudo confiável do lado de dentro", "VPN obrigatória para todos e acesso liberado depois de conectado", "Eliminar senhas e liberar acesso pela rede corporativa"], "Zero trust assume que a rede já pode estar comprometida; cada acesso é autenticado, autorizado e registrado.", "S"],
+["sec", "Uma chave de acesso da nuvem foi commitada num repositório público. Qual é a primeira ação?", ["Revogar e rotacionar a chave imediatamente, depois investigar o uso", "Apagar o commit e reescrever o histórico do repositório", "Tornar o repositório privado o mais rápido possível", "Monitorar a conta por alguns dias para ver se alguém usa a chave"], "Robôs varrem repositórios públicos em minutos; apagar o commit não invalida a chave, que pode já ter sido copiada.", "S"],
+["cost", "O NAT Gateway está caro porque instâncias em subnets privadas leem muitos dados do S3. Como reduzir?", ["Criar um VPC endpoint (gateway endpoint) para o S3", "Mover as instâncias para subnets públicas com IP próprio", "Adicionar um NAT Gateway por zona de disponibilidade", "Aumentar a largura de banda do NAT Gateway"], "Com o gateway endpoint, o tráfego para o S3 sai direto pela rede da AWS, sem passar (nem pagar) pelo NAT.", "C"],
+["cost", "Microsserviços muito 'conversadores' espalhados em 3 zonas geram um custo alto de tráfego entre zonas. O que fazer?", ["Preferir destinos na mesma zona (roteamento por topologia)", "Colocar todos os serviços numa única zona, sem alta disponibilidade", "Adicionar mais nós ao cluster em cada zona", "Colocar uma CDN entre os serviços internos"], "Preferir destinos na mesma zona corta o custo mantendo a distribuição entre zonas para resiliência.", "C"],
+["cost", "O custo de nuvem por cliente cresce mais rápido que a receita por cliente. Como atacar?", ["Medir o custo por cliente e atacar os maiores direcionadores", "Cortar o monitoramento, que costuma ser um dos maiores custos", "Reservar todos os recursos por 3 anos para garantir desconto", "Esperar a próxima rodada de investimento para otimizar"], "Unit economics mostra se o custo escala bem; olhar só o total esconde onde está a ineficiência.", "C"],
+["cost", "Quanto do seu uso você deve comprometer num Savings Plan ou em reservas?", ["Só a linha de base estável de uso, revisando periodicamente", "100% do uso no pico, para garantir desconto em tudo", "Nada: on-demand é sempre a opção mais segura", "O dobro do uso atual, já prevendo o crescimento do ano"], "Comprometer o pico gera pagamento por capacidade ociosa; cobrir a base e deixar o pico para on-demand ou spot é o equilíbrio comum.", "C"],
+["net", "Sua API dinâmica atende usuários em 3 continentes e a latência está alta. Os dados podem ficar por região. O que fazer?", ["Implantar em várias regiões com roteamento por latência", "Uma CDN cacheando só os arquivos estáticos", "Uma VM maior na região atual, com mais CPU para responder mais rápido", "Aumentar o TTL do DNS para reduzir as resoluções"], "Conteúdo dinâmico precisa ser processado perto do usuário; o roteamento manda cada um para a região mais próxima.", "P"],
+["net", "São 50 VPCs que precisam se comunicar, e o peering virou uma malha impossível de gerenciar. O que adotar?", ["Um hub central (Transit Gateway, Virtual WAN)", "Mais peerings, um para cada par de VPCs", "Comunicação entre as VPCs pela internet pública com TLS", "Uma VPN site-to-site para cada par de VPCs"], "Com N redes, o full mesh exige cerca de N²/2 conexões; um hub central reduz para N conexões e centraliza as rotas.", "P"],
+["net", "A VPC nova usa a mesma faixa de IPs da rede on-premises e agora as duas precisam se conectar. Qual é a lição e a saída?", ["Evitar sobreposição no planejamento; agora, NAT ou reendereçar", "Ignorar: o roteamento da nuvem resolve a sobreposição sozinho", "Criar um peering, que traduz faixas sobrepostas automaticamente", "Trocar os registros de DNS para nomes diferentes"], "Faixas sobrepostas não podem ser roteadas entre si. Planejar o endereçamento cedo evita retrabalho caro.", "P"],
+["net", "Num failover por DNS, os clientes continuaram indo para o endereço antigo por horas. O que faltou?", ["Um TTL baixo nos registros envolvidos no failover", "Um TTL mais alto, para o cache do resolver durar mais", "Desligar o DNS durante o failover", "Uma CDN na frente do endereço antigo"], "Resolvers guardam a resposta pelo tempo do TTL; registros usados em failover ou migração precisam de TTL curto.", "P"],
+["data", "Você quer replicar as mudanças do banco transacional para o data warehouse quase em tempo real. Qual abordagem?", ["CDC lendo o log de transações (Debezium, DMS, Datastream)", "Dump completo da base a cada minuto", "Triggers no banco que chamam uma API externa a cada mudança", "Exportar CSV de todas as tabelas toda noite"], "O CDC captura inserções, alterações e exclusões direto do log, com baixo impacto no banco e baixa latência.", "P"],
+["data", "As tabelas do data lake acumularam milhares de arquivos pequenos e as consultas ficaram lentas. O que fazer?", ["Compactar em arquivos maiores e revisar o particionamento", "Criar partições por minuto para dividir melhor os arquivos", "Converter os arquivos para JSON para facilitar a leitura", "Adicionar mais workers ao motor de consulta sem mudar o layout"], "Cada arquivo tem custo fixo de abertura e metadados; poucos arquivos grandes são muito mais eficientes.", "P"],
+["data", "No data warehouse você paga por bytes lidos, e as consultas quase sempre filtram por data. Como reduzir o custo?", ["Particionar (e clusterizar) a tabela pela data", "Usar SELECT * para aproveitar o cache de resultados", "Remover o WHERE e filtrar os dados no BI", "Criar uma cópia da tabela para cada analista"], "Com partição por data, a consulta lê só os dias filtrados em vez da tabela inteira.", "P"],
+["data", "No processamento de streaming, eventos chegam com minutos de atraso e distorcem as agregações. Como tratar?", ["Janelas por event time, com watermark para os atrasados", "Agregar pelo horário em que o evento foi processado", "Descartar todo evento que chegar fora da janela", "Ordenar os dados no BI antes de exibir os totais"], "O event time agrupa pelo momento real do evento; o watermark define até quando esperar pelos atrasados.", "P"],
+["net", "Clientes enterprise exigem IPs de saída fixos para liberar no firewall deles, mas seus containers são efêmeros. Como fazer?", ["Sair por NAT com IPs fixos reservados", "Liberar o bloco inteiro de IPs do provedor", "Atribuir um IP público a cada container", "Pedir que o cliente desative o firewall"], "O NAT concentra a saída em poucos IPs estáveis, independentemente de quantos containers existam.", "P"],
+["net", "Você precisa de milhões de conexões TCP com latência mínima e IP de origem preservado. Qual balanceador?", ["Um balanceador de rede (camada 4)", "Um balanceador de aplicação (camada 7) maior", "Uma CDN na frente dos servidores", "DNS round-robin sem health check"], "O L4 encaminha pacotes sem terminar HTTP, com latência menor e preservando o IP de origem.", "P"],
+["net", "Qual é a defesa mais eficaz contra ataques DDoS volumétricos na camada de rede?", ["Absorver na borda do provedor, com proteção gerenciada", "Adicionar instâncias à aplicação até ela aguentar o volume", "Configurar um firewall dentro de cada VM", "Bloquear manualmente os IPs atacantes"], "Ataques volumétricos saturam links; só a capacidade distribuída da borda do provedor absorve esse volume.", "S"],
+["db", "Você lê de réplicas assíncronas e o usuário não vê o que acabou de gravar. Qual a saída?", ["Ler do primário logo após escrever (read-your-writes)", "Adicionar mais réplicas assíncronas para distribuir as leituras", "Aumentar o timeout das consultas", "Desativar o cache da aplicação"], "Réplicas assíncronas têm atraso; leituras que precisam ver a própria escrita vão ao primário.", "P"],
+["db", "Uma tabela relacional tem bilhões de linhas, e a vazão de escrita no primário virou o gargalo. Qual caminho?", ["Sharding horizontal por uma chave de distribuição", "Adicionar mais réplicas de leitura", "Aumentar a instância do primário sempre que a escrita saturar", "Criar mais índices na tabela"], "Réplicas escalam leitura; para escalar escrita é preciso dividir os dados entre vários primários.", "P"],
+["db", "O ORM está gerando milhares de consultas por requisição (problema N+1). Como resolver?", ["Carregar em lote, com joins ou batching", "Aumentar o pool de conexões do banco para o dobro", "Adicionar réplicas de leitura", "Usar cache com TTL de 1 segundo"], "O N+1 faz uma consulta por item; buscar tudo de uma vez reduz milhares de idas ao banco a poucas.", "P"],
+["cost", "Instâncias spot de um tipo estão sendo interrompidas com frequência. Como manter a economia com mais estabilidade?", ["Diversificar tipos de instância e zonas no grupo", "Usar sempre o mesmo tipo de instância, o mais barato da região", "Trocar tudo para on-demand", "Aumentar o preço máximo aceito"], "Vários tipos e zonas acessam mais pools de capacidade, e a chance de interrupção simultânea cai.", "C"],
+["cost", "O custo de ingestão de logs na ferramenta de observabilidade explodiu. Qual estratégia?", ["Amostrar e mandar só o essencial para a ferramenta cara", "Guardar tudo na ferramenta e negociar um desconto por volume", "Desligar os logs de todas as aplicações", "Aumentar a retenção para diluir o custo"], "O roteamento por valor manda o crítico para a ferramenta e o resto para storage barato, consultável se preciso.", "C"],
+["cost", "Um cluster Kubernetes roda com 30% de utilização média. Como cortar custo sem afetar a estabilidade?", ["Calibrar requests e usar autoscaler de nós", "Aumentar o número mínimo de nós do cluster", "Desligar o autoscaler para ter previsibilidade", "Remover os limits de todos os pods"], "Requests realistas permitem empacotar melhor os pods, e o autoscaler remove os nós que sobram.", "C"],
+["msg", "Um tópico com 6 partições tem 10 consumidores no mesmo grupo. O que acontece?", ["Só 6 consumidores recebem dados; 4 ficam ociosos", "Os 10 consumidores dividem as mensagens por igual", "Cada consumidor recebe todas as mensagens", "O tópico cria 4 partições novas sozinho"], "Cada partição é lida por no máximo um consumidor do grupo; o paralelismo é limitado pelas partições.", "P"],
+["msg", "Um evento 'veneno' trava uma partição ordenada. Como seguir sem perder a ordem das outras chaves?", ["Desviar o evento para uma DLQ, alertar e seguir", "Retentar o evento para sempre", "Pular a partição inteira até alguém resolver o problema manualmente", "Reiniciar o cluster de streaming"], "Estacionar o evento problemático (com alerta) desbloqueia o fluxo; ele é tratado à parte.", "R"],
+["msg", "Como evoluir o esquema dos eventos sem quebrar os consumidores antigos?", ["Mudanças retrocompatíveis com um schema registry", "Mudar o formato e avisar os times por e-mail", "Criar um tópico novo a cada mudança, sem migração", "Remover os campos antigos no mesmo deploy"], "Adicionar campos opcionais e nunca remover direto mantém os consumidores antigos funcionando; o registry valida.", "O"],
+["sec", "Uma aplicação precisa acessar recursos em outra conta da organização. Qual é a forma segura?", ["Assumir uma role na conta de destino, com permissão mínima", "Copiar as chaves de acesso de longa duração da outra conta", "Tornar os recursos públicos temporariamente", "Usar as credenciais da conta root"], "A role gera credenciais temporárias, e a confiança entre as contas fica explícita e auditável.", "S"],
+["sec", "Como impedir que dados saiam para buckets de contas fora da sua organização?", ["Políticas de endpoint e perímetro restritas à organização", "Apenas criptografar todos os buckets", "Acompanhar a fatura de transferência de dados em busca de picos", "Bloquear a internet dos desenvolvedores"], "Perímetros de serviço e políticas de endpoint bloqueiam cópias para destinos externos mesmo com credencial válida.", "S"],
+["sec", "O que é envelope encryption?", ["Uma chave de dados cifrada por uma chave mestra no KMS", "Criptografar os dados duas vezes seguidas com a mesma chave", "Guardar a chave em texto ao lado do dado", "Criptografar apenas os metadados do arquivo"], "A chave mestra nunca sai do KMS; só a chave de dados (cifrada) acompanha o dado, o que escala e facilita a rotação.", "S"],
+["res", "Duas regiões em active-passive com replicação assíncrona. No failover, o que você precisa aceitar?", ["A possível perda dos últimos segundos de escrita", "Nenhuma perda de dados, em qualquer cenário de falha", "Alguns dias de indisponibilidade", "A perda de todos os backups antigos"], "Replicação assíncrona significa RPO maior que zero: o que não foi replicado se perde.", "R"],
+["res", "Por que a 'estabilidade estática' é importante em designs multi-AZ?", ["O sistema aguenta a falha sem precisar criar recursos", "Porque reduz o custo da infraestrutura em todas as zonas", "Porque dispensa os health checks", "Porque elimina a necessidade de deploys"], "Durante uma falha, as APIs de controle podem estar sobrecarregadas; ter capacidade já provisionada evita depender delas.", "R"],
+["res", "Cliente, gateway e serviço retentam 3 vezes cada um. Num incidente, qual é o efeito?", ["Até 27 tentativas por requisição, piorando a sobrecarga", "Só 3 tentativas no total", "Recuperação mais rápida, porque mais tentativas acabam passando", "Nenhum efeito relevante"], "Retentativas em camadas se multiplicam; retente em um só ponto e use orçamento de retries.", "R"],
+["cmp", "Funções que leem um stream escalam demais e derrubam um serviço downstream. O que fazer?", ["Limitar a concorrência da função e processar em lotes", "Aumentar a concorrência para terminar o backlog mais rápido", "Desativar as retentativas da função", "Aumentar a memória da função"], "Limitar a concorrência protege o downstream; os lotes mantêm a vazão.", "R"],
+["cmp", "Um banco rodando no Kubernetes precisa sobreviver ao reagendamento dos pods. O que usar?", ["StatefulSet com volumes persistentes", "Deployment com volume efêmero e réplicas", "DaemonSet em todos os nós", "Pod avulso sem volume"], "O StatefulSet dá identidade estável a cada pod e reconecta o mesmo volume quando ele é recriado.", "R"],
+["cmp", "Sua plataforma executa código não confiável enviado pelos clientes. Qual isolamento usar?", ["Sandboxes fortes, como microVMs, por execução", "Containers comuns compartilhando o kernel do host", "Processos diferentes no mesmo host", "Executar como root para evitar erros"], "Containers compartilham o kernel; para código hostil, o isolamento de hardware das microVMs é mais seguro.", "S"],
+["ops", "Quais são os 'quatro sinais de ouro' do monitoramento?", ["Latência, tráfego, erros e saturação", "CPU, memória, disco e rede dos servidores", "Deploys, commits, PRs e bugs", "Custo, usuários, receita e churn"], "Popularizados pelo livro de SRE do Google, eles cobrem a saúde do serviço do ponto de vista do usuário.", "O"],
+["ops", "Um deploy causou um incidente e ninguém sabe quem mudou o quê. Qual prática previne isso?", ["Mudanças só via pipeline, rastreáveis até o commit", "Dar acesso de admin a mais pessoas", "Deploys manuais feitos com mais cuidado e um checklist", "Desativar a auditoria para ganhar desempenho"], "Com o pipeline como único caminho, cada mudança tem autor, revisão e registro.", "O"],
+["ops", "Para que serve um postmortem blameless?", ["Entender as causas sistêmicas sem culpar pessoas", "Encontrar e documentar o responsável pelo incidente", "Registrar só o horário de início e fim", "Evitar que o incidente seja discutido"], "Sem medo de punição, as pessoas contam o que realmente aconteceu e as correções atacam o sistema.", "O"],
+["data", "O que um lakehouse combina?", ["O storage barato do lake com transações ACID", "Um cache em memória com um banco relacional", "Um data warehouse sem suporte a SQL", "Um banco transacional com uma ferramenta de BI"], "Formatos como Delta e Iceberg trazem transações e esquema para arquivos no object storage.", "P"],
+["data", "Um join entre uma tabela enorme e uma pequena está lento por causa do shuffle. Qual otimização?", ["Broadcast join: copiar a tabela pequena para os workers", "Aumentar bastante o número de partições do shuffle", "Converter as duas tabelas para CSV", "Ordenar a tabela grande antes do join"], "Com a tabela pequena em cada worker, a grande não precisa ser redistribuída pela rede.", "P"],
+["data", "Dados pessoais precisam ser usados em analytics sem expor a identidade das pessoas. Qual técnica?", ["Pseudonimizar com chave separada e acesso controlado", "Esconder o nome apenas na interface da ferramenta de BI", "Exportar os dados para uma planilha protegida", "Renomear as colunas sensíveis"], "A pseudonimização troca identificadores por tokens; reidentificar exige uma chave guardada à parte.", "S"],
+["arch", "Quando NÃO é uma boa ideia adotar microsserviços?", ["Time pequeno com produto e domínio ainda incertos", "Muitos times que precisam fazer deploys de forma independente", "Partes do sistema com escalas muito diferentes", "Domínios estáveis e bem delimitados"], "Microsserviços cobram caro em operação; com domínio incerto, um monolito modular evolui mais rápido.", "O"],
+["arch", "Em event sourcing, como se obtém o estado atual de uma entidade?", ["Reaplicando os eventos, muitas vezes com snapshots", "Lendo uma única linha que é sempre atualizada no lugar", "Consultando os logs da aplicação", "Perguntando ao serviço de cache"], "O estado é derivado da sequência de eventos; snapshots evitam reprocessar tudo a cada leitura.", "P"],
+["arch", "Quando é necessário eleger um líder (leader election) num cluster?", ["Quando só uma instância pode executar a tarefa por vez", "Quando toda instância do cluster deve executar todas as tarefas", "Quando existe apenas uma instância", "Quando o banco de dados é NoSQL"], "Jobs agendados ou coordenação exigem um único executor; a eleição garante isso mesmo com falhas.", "R"]
+]
+};
+const DOM={S:'Arquiteturas seguras',R:'Arquiteturas resilientes',P:'Alto desempenho',C:'Custo otimizado',O:'Excelência operacional'};
+const TOP={net:'Redes',db:'Bancos de dados',cost:'Custos',msg:'Mensageria',sec:'Segurança',res:'Resiliência',cmp:'Computação',ops:'Operação',data:'Dados',arch:'Padrões de arquitetura'};
+const QL={f:'Fácil',m:'Médio',d:'Difícil'};
+let QZ={},qLevel=null;
+const quiz={
+  setup(seed){QZ={};const dn=dayNum(day)-1;
+    ['f','m','d'].forEach((l,li)=>{
+      // rodízio fixo: temas intercalados; cada bloco de 10 tem 1 pergunta de cada tema; cada pergunta volta só após (total/10) dias
+      const bank=QB[l],tps=shuffle([...new Set(bank.map(q=>q[0]))],rng(9001+li));
+      const groups=tps.map(t=>shuffle(bank.filter(q=>q[0]===t),rng(hashStr(l+':'+t))));
+      const seq=[];for(let r=0;r<Math.max(...groups.map(g=>g.length));r++)groups.forEach(g=>{if(g[r])seq.push(g[r])});
+      const cyc=Math.floor(seq.length/10),blk=((dn%cyc)+cyc)%cyc,r=rng(seed^(0x1234*(li+1)));
+      QZ[l]=shuffle(seq.slice(blk*10,blk*10+10),r).map(q=>({t:q[0],q:q[1],ans:q[2][0],o:shuffle(q[2],r),x:q[3],dm:q[4]}))});
+    qLevel=null},
+  st(l){return S.qz[l]},
+  score(l){return this.st(l).a.filter(Boolean).length},
+  build(){
+    $('lv').innerHTML=['f','m','d'].map(l=>{const st=this.st(l),n=st.a.length;return '<button data-l="'+l+'" class="'+(qLevel===l?'on':'')+'"><b>'+QL[l]+'</b><span>'+(st.adv>=10?'✓ '+this.score(l)+'/10':n?n+'/10':'10 perguntas')+'</span></button>'}).join('');
+    const box=$('qbox');
+    if(!qLevel){box.innerHTML='<p style="font-weight:700">Escolha um nível para começar. Dá para jogar os três todos os dias.</p>';return}
+    const st=this.st(qLevel),Q=QZ[qLevel];
+    const prog='<div class="qprog">'+Q.map((_,i)=>'<i class="'+(i<st.a.length?(st.a[i]?'ok':'no'):i===st.a.length?'cur':'')+'"></i>').join('')+'</div>';
+    if(st.adv>=10){const sc=this.score(qLevel);
+      box.innerHTML=prog+'<p class="qbig">'+sc+'/10</p><p style="font-weight:700">'+(sc===10?'Gabaritou! Arquiteto(a) de respeito.':sc>=7?'Mandou bem. Revise as que errou abaixo.':sc>=4?'Caminho certo. Vale revisar as explicações.':'Dia de aprender: as explicações abaixo ajudam.')+'</p>'+
+      '<ul class="qsum">'+Q.map((q,i)=>'<li><span style="color:var('+(st.a[i]?'--ok':'--bad')+')">'+(st.a[i]?'✓':'✗')+'</span><span><b>'+esc(q.q)+'</b><br><span style="color:var(--mut)">Resposta: '+esc(q.ans)+'</span></span></li>').join('')+'</ul>'+
+      '<div class="row" style="margin-top:16px">'+['f','m','d'].filter(l=>l!==qLevel&&this.st(l).adv<10).map(l=>'<button class="btn" data-go="'+l+'">Jogar nível '+QL[l]+'</button>').join('')+'</div>';return}
+    const answered=st.a.length>st.adv,i=answered?st.adv:st.a.length,q=Q[i],pick=answered?st.p[i]:null;
+    box.innerHTML=prog+'<p class="qn">Pergunta '+(i+1)+' de 10 · '+QL[qLevel]+' · '+TOP[q.t]+'</p><p class="qdom">Domínio: '+DOM[q.dm]+'</p><p class="qq">'+esc(q.q)+'</p><div class="qo">'+
+      q.o.map((o,j)=>'<button data-j="'+j+'" class="'+(answered?(o===q.ans?'right':j===pick?'wrong':''):'')+'"'+(answered?' disabled':'')+'><b>'+'ABCD'[j]+'</b><span>'+esc(o)+'</span></button>').join('')+'</div>'+
+      (answered?'<div class="qexp"><strong>'+(st.a[i]?'Correto!':'Não foi dessa vez.')+'</strong>'+esc(q.x)+'</div><div class="row" style="margin-top:14px"><button class="btn" id="qnext">'+(i===9?'Ver resultado':'Próxima pergunta')+'</button></div>':'');
+  },
+  answer(j){const st=this.st(qLevel),Q=QZ[qLevel];if(st.a.length>st.adv||st.a.length>=10)return;const q=Q[st.a.length];st.p.push(j);st.a.push(q.o[j]===q.ans);save();this.build()},
+  next(){const st=this.st(qLevel);st.adv=st.a.length;save();this.build();home();$('qbox').scrollIntoView({block:'nearest'})}
+};
+$('lv').addEventListener('click',e=>{const b=e.target.closest('button[data-l]');if(b){qLevel=b.dataset.l;quiz.build()}});
+$('qbox').addEventListener('click',e=>{const o=e.target.closest('button[data-j]');if(o){quiz.answer(+o.dataset.j);return}
+  if(e.target.id==='qnext'){quiz.next();return}const g=e.target.closest('button[data-go]');if(g){qLevel=g.dataset.go;quiz.build()}});
+
+/* CLOUD BINGO */
+let BG;
+const BGL=[[0,1,2,3],[4,5,6,7],[8,9,10,11],[12,13,14,15],[0,4,8,12],[1,5,9,13],[2,6,10,14],[3,7,11,15],[0,5,10,15],[3,6,9,12]];
+const bgFits=(sv,cell)=>cell.k==='p'?sv.p===cell.v:sv.c.includes(cell.v);
+const bgLabel=cell=>cell.k==='p'?PROV[cell.v][0]:CATS[cell.v];
+const bingo={
+  setup(seed){const r=rng(seed^0xb1460);
+    const cats=shuffle(Object.keys(CATS),r).slice(0,13);
+    const cells=shuffle(cats.map(v=>({k:'c',v})).concat(PKEYS.map(v=>({k:'p',v}))),r);
+    const used=new Set(),deck=[];
+    const take=f=>{const c=shuffle(SVC.filter(x=>!used.has(x.n)&&f(x)),r)[0];if(c){used.add(c.n);deck.push(c)}};
+    cells.forEach(cell=>take(x=>bgFits(x,cell)));
+    for(let i=0;i<4;i++)take(()=>true);
+    BG={cells,deck:shuffle(deck,r)}},
+  lines(){const c=S.bg.cells;return BGL.filter(l=>l.every(i=>c[i]))},
+  build(){const B=S.bg,cur=BG.deck[B.pos],left=BG.deck.length-B.pos,ln=this.lines(),lnSet=new Set(ln.flat());
+    $('bgcard').className='bgcard'+(B.over?' end':'');
+    $('bgcard').innerHTML=B.over?'<small>Fim de jogo</small><b>'+B.cells.filter(Boolean).length+'/16 casas · '+ln.length+' bingo'+(ln.length===1?'':'s')+'</b>'
+      :'<small>Carta da vez · onde ela se encaixa?</small><b>'+esc(cur.n)+'</b>';
+    $('bgdeck').innerHTML=left+'<small>carta'+(left===1?'':'s')+' no baralho</small>';
+    $('bb').innerHTML=BG.cells.map((cell,i)=>{const v=B.cells[i],lab=cell.k==='p'?'<span class="pv"><span class="dot" style="background:'+PROV[cell.v][1]+'"></span>'+PROV[cell.v][0]+'</span>':esc(CATS[cell.v]);
+      if(v)return '<div class="bc ok'+(lnSet.has(i)?' line':'')+'">'+(cell.k==='p'?PROV[cell.v][0]:esc(CATS[cell.v]))+'<small>'+esc(v)+'</small></div>';
+      if(B.over)return '<div class="bc empty">'+lab+'</div>';
+      return '<button class="bc" data-i="'+i+'">'+lab+'</button>'}).join('');
+    $('bgskip').hidden=B.over;
+    const err=B.log.filter(x=>x.r==='err').length,sk=B.log.filter(x=>x.r==='skip').length;
+    $('bgstat').textContent=(B.cells.filter(Boolean).length)+'/16 casas · '+ln.length+' bingo'+(ln.length===1?'':'s')+(err?' · '+err+' erro'+(err>1?'s':''):'')+(sk?' · '+sk+' pulada'+(sk>1?'s':''):'');
+    const end=$('bgend');end.hidden=!B.over;
+    if(B.over){const miss=B.log.filter(x=>x.r!=='ok');
+      end.innerHTML='<h3>'+(B.cells.every(Boolean)?'Cartela cheia! Bingo completo.':'Onde cada carta perdida se encaixava')+'</h3>'+
+      (miss.length?'<ul class="bglog">'+miss.map(x=>{const sv=SVC.find(z=>z.n===x.n),fits=BG.cells.filter(c=>bgFits(sv,c)).map(bgLabel);
+        return '<li><span style="color:var('+(x.r==='err'?'--bad':'--mut')+')">'+(x.r==='err'?'✗':'↷')+'</span><span><b>'+esc(x.n)+'</b> ('+PROV[sv.p][0]+'): '+(sv.c.map(c=>CATS[c]).filter(Boolean).join(', ')||'outra categoria')+(fits.length?'. Nesta cartela cabia em: '+fits.map(esc).join(' ou '):'. Não cabia em nenhuma casa aberta')+'</span></li>'}).join('')+'</ul>':'<p>Nenhuma carta perdida. Perfeito!</p>')}
+  },
+  next(){const B=S.bg;this.lock=false;B.pos++;if(B.pos>=BG.deck.length||B.cells.every(Boolean))B.over=true;save();this.build();home()},
+  place(i){const B=S.bg;if(this.lock||B.over||B.cells[i])return;this.lock=true;const sv=BG.deck[B.pos],cell=BG.cells[i],before=this.lines().length;
+    if(bgFits(sv,cell)){B.cells[i]=sv.n;B.log.push({n:sv.n,r:'ok'});const now=this.lines().length;toast(now>before?'BINGO! Linha completa':sv.n+' em '+bgLabel(cell)+'. Boa!')}
+    else{B.log.push({n:sv.n,r:'err'});toast(sv.n+' não é '+(cell.k==='p'?'da '+PROV[cell.v][0]:CATS[cell.v].toLowerCase()));
+      const b=document.querySelector('.bc[data-i="'+i+'"]');if(b){b.classList.add('shake')}}
+    setTimeout(()=>this.next(),sv&&bgFits(sv,cell)?0:250)},
+  skip(){const B=S.bg;if(this.lock||B.over)return;B.log.push({n:BG.deck[B.pos].n,r:'skip'});this.next()}
+};
+$('bb').addEventListener('click',e=>{const b=e.target.closest('.bc[data-i]');if(b)bingo.place(+b.dataset.i)});
+$('bgskip').onclick=()=>bingo.skip();
+
+/* CLOUDLE */
+const WD={CACHE:"Camada de memória que guarda respostas frequentes para não ir ao banco toda vez.",PROXY:"Intermediário entre cliente e servidor; o proxy reverso fica na frente das aplicações.",
+SHARD:"Partição horizontal de um banco: cada shard guarda uma fatia dos dados.",REDIS:"Banco em memória chave-valor, o cache mais usado do mercado.",KAFKA:"Plataforma de streaming de eventos criada no LinkedIn.",
+NGINX:"Servidor web e proxy reverso, presente em boa parte da internet.",LINUX:"Sistema operacional da grande maioria dos servidores e containers.",TOKEN:"Credencial temporária, como um JWT, que prova quem você é a cada chamada.",
+OAUTH:"Protocolo de autorização delegada: o famoso 'entrar com Google'.",AZURE:"A nuvem da Microsoft, lançada em 2010.",QUEUE:"Fila em inglês: mensagens esperam a vez de ser processadas.",
+VAULT:"Cofre de segredos da HashiCorp; também o nome genérico para cofres de chaves.",ISTIO:"Service mesh do Kubernetes; o nome vem do grego para 'vela'.",SPARK:"Motor de processamento distribuído de dados em larga escala.",
+CLOUD:"Computação sob demanda pela internet, paga pelo uso.",DEBUG:"Caçar a causa de um bug; termo popularizado por Grace Hopper.",BUILD:"Etapa que compila e empacota o código para o deploy.",
+STACK:"Conjunto de tecnologias de um sistema; no CloudFormation, um grupo de recursos.",PATCH:"Correção aplicada a um software; também o verbo HTTP de atualização parcial.",ROUTE:"Caminho que o tráfego segue; Route 53 é o DNS da AWS.",
+MERGE:"Juntar branches no Git; o momento de maior tensão de um PR.",QUOTA:"Limite de uso de um recurso na conta do provedor.",SCALE:"Escalar: aumentar ou reduzir a capacidade conforme a demanda.",
+LIMIT:"Rate limit: máximo de requisições permitidas por intervalo.",PROBE:"Checagem de saúde do Kubernetes: liveness e readiness probes.",BATCH:"Processamento em lote, em vez de evento a evento.",
+EVENT:"Algo que aconteceu no sistema e dispara outras ações.",TOPIC:"Canal de pub/sub onde eventos são publicados para vários assinantes.",NUVEM:"Cloud em português, claro.",
+REDES:"VPCs, subnets e rotas: a base de qualquer arquitetura.",CHAVE:"Chave de criptografia ou de API: nunca no código!",FILAS:"Desacoplam sistemas e absorvem picos de carga.",HTTPS:"HTTP com TLS: tráfego criptografado.",
+MONGO:"MongoDB, o banco de documentos mais popular.",NODES:"As máquinas de um cluster.",ALERT:"Notificação disparada quando uma métrica passa do limite."};
+const WL=Object.keys(WD);let wcur='';
+function wAns(){const ord=shuffle(WL.map((_,i)=>i),rng(777));return WL[ord[(dayNum(day)-1+WL.length*100)%WL.length]]}
+function wScore(g,a){const r=Array(5).fill('x'),pool={};for(let i=0;i<5;i++){if(g[i]===a[i])r[i]='g';else pool[a[i]]=(pool[a[i]]||0)+1}
+  for(let i=0;i<5;i++)if(r[i]!=='g'&&pool[g[i]]){r[i]='y';pool[g[i]]--}return r}
+const cloudle={
+  build(){const a=wAns(),W=S.wd,rows=[];
+    for(let i=0;i<6;i++){const g=W.g[i],sc=g?wScore(g,a):null,t=g||(i===W.g.length&&!W.over?wcur:'');
+      rows.push('<div class="wr">'+Array.from({length:5},(_,j)=>'<div class="tl '+(sc?sc[j]:(t[j]?'f':''))+'">'+(t[j]||'')+'</div>').join('')+'</div>')}
+    $('wb').innerHTML=rows.join('');
+    const best={};W.g.forEach(g=>wScore(g,a).forEach((s,j)=>{const c=g[j],o=best[c];if(s==='g'||(s==='y'&&o!=='g')||(!o))best[c]=s}));
+    const K=['QWERTYUIOP','ASDFGHJKL','>ZXCVBNM<'];
+    $('kb').innerHTML=K.map(r=>'<div class="kr">'+[...r].map(c=>c==='>'?'<button class="wide" data-c="ENTER">Enviar</button>':c==='<'?'<button class="wide" data-c="DEL" aria-label="Apagar">⌫</button>':'<button data-c="'+c+'" class="'+(best[c]||'')+'">'+c+'</button>').join('')+'</div>').join('');
+    $('kb').hidden=W.over;
+    $('wmsg').textContent=W.over?(W.won?'Acertou em '+W.g.length+'/6!':'A palavra era '+a+'.'):'';
+    $('wend').hidden=!W.over;if(W.over)$('wend').innerHTML='<h3>'+a+'</h3><p style="max-width:70ch">'+esc(WD[a])+'</p>'},
+  key(c){const W=S.wd;if(W.over)return;
+    if(c==='DEL')wcur=wcur.slice(0,-1);
+    else if(c==='ENTER'){if(wcur.length<5){toast('A palavra tem 5 letras');return}W.g.push(wcur);wcur='';const a=wAns();
+      if(W.g[W.g.length-1]===a){W.over=true;W.won=true;toast('Boa!')}else if(W.g.length>=6){W.over=true}save();home()}
+    else if(/^[A-Z]$/.test(c)&&wcur.length<5)wcur+=c;
+    this.build()}
+};
+$('kb').addEventListener('click',e=>{const b=e.target.closest('button[data-c]');if(b)cloudle.key(b.dataset.c)});
+document.addEventListener('keydown',e=>{if(location.hash!=='#cloudle'||e.ctrlKey||e.metaKey||e.altKey)return;
+  if(e.key==='Enter'){e.preventDefault();cloudle.key('ENTER')}else if(e.key==='Backspace')cloudle.key('DEL');else{const c=norm(e.key).toUpperCase();if(/^[A-Z]$/.test(c))cloudle.key(c)}});
+
+/* CONNECTIONS */
+const CN=[
+[["Bancos NoSQL",["DynamoDB","Cosmos DB","Firestore","MongoDB"]],["Ferramentas de IaC",["Terraform","Pulumi","Bicep","CloudFormation"]],["Nomes com tema náutico",["Docker","Helm","Harbor","Kubernetes"]],["Nomes da mitologia grega",["Athena","Prometheus","Apollo","Atlas"]]],
+[["Object storage",["S3","Blob Storage","Cloud Storage","R2"]],["Funções serverless",["Lambda","Azure Functions","Cloud Run functions","Workers"]],["Mensageria",["SQS","Service Bus","Pub/Sub","RabbitMQ"]],["Observabilidade",["CloudWatch","Datadog","Grafana","New Relic"]]],
+[["Siglas de rede",["VPC","DNS","NAT","BGP"]],["Modelos de serviço",["IaaS","PaaS","SaaS","FaaS"]],["Métricas de confiabilidade",["SLA","SLO","SLI","MTTR"]],["Estratégias de deploy",["Blue-green","Canary","Rolling","Recreate"]]],
+[["Bancos relacionais gerenciados",["RDS","Aurora","Cloud SQL","Azure SQL"]],["Data warehouses",["Redshift","BigQuery","Snowflake","Synapse"]],["Cache",["Redis","Memcached","ElastiCache","Memorystore"]],["Streaming de eventos",["Kafka","Kinesis","Event Hubs","Pulsar"]]],
+[["CI/CD",["Jenkins","GitHub Actions","GitLab CI","CircleCI"]],["Kubernetes gerenciado",["EKS","AKS","GKE","OpenShift"]],["Formatos de configuração",["YAML","JSON","HCL","TOML"]],["Comandos do kubectl",["apply","describe","logs","exec"]]],
+[["Modelos de compra de instância",["On-demand","Spot","Reservada","Savings Plans"]],["Ataques comuns",["DDoS","Phishing","SQL Injection","XSS"]],["Pilares do Well-Architected",["Confiabilidade","Sustentabilidade","Excelência operacional","Eficiência de performance"]],["Classes de armazenamento do S3",["Standard","Glacier","Intelligent-Tiering","One Zone-IA"]]]
+];
+const CNC=['#f9df6d','#a0c35a','#b0c4ef','#ba81c5'],CNE=['🟨','🟩','🟦','🟪'];
+let CP,cnOrder=[],cnSel=[];
+const conn={
+  setup(seed){const ord=shuffle(CN.map((_,i)=>i),rng(31337));CP=CN[ord[(dayNum(day)-1+CN.length*100)%CN.length]];cnOrder=shuffle(CP.flatMap(g=>g[1]),rng(seed^0x77));cnSel=[]},
+  build(){const C=S.cn,show=C.over?[...C.solved,...[0,1,2,3].filter(i=>!C.solved.includes(i))]:C.solved;
+    $('cnsolved').innerHTML=show.map(i=>'<div class="grp" style="background:'+CNC[i]+'"><b>'+esc(CP[i][0])+'</b><span>'+CP[i][1].map(esc).join(', ')+'</span></div>').join('');
+    const left=cnOrder.filter(t=>!show.some(i=>CP[i][1].includes(t)));
+    $('cn').innerHTML=left.map(t=>'<button class="ct'+(cnSel.includes(t)?' sel':'')+'" data-t="'+esc(t)+'">'+esc(t)+'</button>').join('');
+    $('cnlives').innerHTML=hearts(4-C.mist,4);
+    $('cnsub').disabled=cnSel.length!==4||C.over;$('cnshuf').disabled=$('cnclr').disabled=C.over},
+  submit(){const C=S.cn;if(cnSel.length!==4)return;const key=cnSel.slice().sort().join('|');
+    if(C.tried.includes(key)){toast('Você já tentou essa combinação');return}
+    const gi=CP.findIndex(g=>cnSel.every(t=>g[1].includes(t)));
+    if(gi>=0){C.solved.push(gi);cnSel=[];toast(CP[gi][0]+'!');if(C.solved.length===4)C.over=true}
+    else{C.tried.push(key);C.mist++;const near=CP.some(g=>cnSel.filter(t=>g[1].includes(t)).length===3);toast(near?'Quase! Falta só uma.':'Não é um grupo');
+      document.querySelectorAll('.ct.sel').forEach(b=>{b.classList.add('shake');setTimeout(()=>b.classList.remove('shake'),400)});
+      if(C.mist>=4){C.over=true;cnSel=[]}}
+    save();setTimeout(()=>{this.build();home()},gi>=0?0:380)}
+};
+$('cn').addEventListener('click',e=>{const b=e.target.closest('.ct');if(!b||S.cn.over)return;const t=b.dataset.t;
+  if(cnSel.includes(t))cnSel=cnSel.filter(x=>x!==t);else if(cnSel.length<4)cnSel.push(t);conn.build()});
+$('cnsub').onclick=()=>conn.submit();
+$('cnclr').onclick=()=>{cnSel=[];conn.build()};
+$('cnshuf').onclick=()=>{cnOrder=shuffle(cnOrder,Math.random);conn.build()};
+
+$('reset').addEventListener('click',e=>{const id=e.target.id;
+  if(id==='rst1')$('reset').innerHTML='<p>Apagar o progresso de todos os dias e a sequência?</p><button class="btn danger" id="rst2">Sim, zerar tudo</button><button class="btn ghost" id="rst0">Cancelar</button>';
+  else if(id==='rst0')$('reset').innerHTML='<button class="linkbtn" id="rst1">Zerar meu progresso</button>';
+  else if(id==='rst2'){wipeAll();day=today;setupDay();$('reset').innerHTML='<button class="linkbtn" id="rst1">Zerar meu progresso</button>';window.scrollTo(0,0);toast('Progresso zerado. Tudo novo!')}});
+/* ROUTER + DAY NAV */
+function route(){const h=location.hash.slice(1),v=['cruzadinha','grid','arquitetura','quiz','bingo','cloudle','connections'].includes(h)?h:'home';
+  document.querySelectorAll('.view').forEach(e=>e.classList.toggle('on',e.id==='v-'+v));
+  if(v==='cruzadinha'){$('cwtime').textContent=fmtT(S.cw.t);cw.paint()}
+  if(v==='home')home();window.scrollTo(0,0)}
+$('prev').onclick=()=>{if(day>LAUNCH){day=addDays(day,-1);setupDay()}};
+$('next').onclick=()=>{if(day<today){day=addDays(day,1);setupDay()}};
+window.addEventListener('hashchange',route);
+setupDay();route();
+}
+</script>
+</body>
+</html>
